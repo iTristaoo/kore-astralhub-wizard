@@ -1,0 +1,17 @@
+{
+  "id": "kore-astralhub-wizard",
+  "name": "AstralHub Wizard",
+  "version": "1.0.0",
+  "author": "iTristao",
+  "description": "Conecta o Kore ao AstralHub e agiliza a criação de contas nos 7 providers (OpenCode, TokenHarbor, NVIDIA NIM, SandBase, TokenRouter, Numes, CCode). Wizard que rotaciona a WARP do AstralHub antes de cada signup e valida+insere as keys automaticamente.",
+  "category": "utilities",
+  "entry_js": "index.js",
+  "entry_css": "style.css",
+  "permissions": [
+    "ui.inject",
+    "ui.network",
+    "storage.read"
+  ],
+  "repo": "https://github.com/iTristaoo/kore-astralhub-wizard",
+  "branch": "main"
+}
