@@ -276,12 +276,13 @@
     modal.id = "astral-modal";
     modal.innerHTML = `
       <div class="astral-header">
-        <div class="astral-title">AstralHub Bridge <span class="astral-badge">v1.2</span></div>
+        <div class="astral-title">AstralHub Bridge <span class="astral-badge">v1.3</span></div>
         <button class="astral-close" type="button" aria-label="Fechar">×</button>
       </div>
       <div class="astral-tabs">
         <button class="astral-tab" data-tab="install">Instalar</button>
         <button class="astral-tab" data-tab="models">Modelos</button>
+        <button class="astral-tab" data-tab="guide">Guia</button>
         <button class="astral-tab" data-tab="status">Status</button>
       </div>
       <div class="astral-body" id="astral-body"></div>
@@ -316,7 +317,225 @@
     }
     if (activeTab === "install") { bodyEl.innerHTML = renderInstall(); bindInstallActions(); return; }
     if (activeTab === "models")  { bodyEl.innerHTML = renderModels();  bindModelsActions();  return; }
+    if (activeTab === "guide")   { bodyEl.innerHTML = renderGuide();   bindGuideActions();   return; }
     if (activeTab === "status")  { bodyEl.innerHTML = renderStatus();  bindStatusActions();  return; }
+  }
+
+  // ---- Guia (PT-BR) ----
+  function renderGuide() {
+    const providers = [
+      {
+        id: "opencode",
+        name: "OpenCode",
+        signup: "https://opencode.ai/signup",
+        recommended: 4,
+        max: 6,
+        strategy: "fallback",
+        quota: "Cota diária individual por conta",
+        routing: "WARP 1-5 + rota direta — alterne pra driblar rate-limit",
+        tip: "Provider mais usado. Crie 4 contas (recomendado), uma em cada WARP; se bater limite, pula pra próxima.",
+      },
+      {
+        id: "tokenharbor",
+        name: "TokenHarbor",
+        signup: "https://tokenharbor.ai/register",
+        recommended: 5,
+        max: 7,
+        strategy: "round-robin",
+        quota: "Cota semanal grande (reset toda segunda)",
+        routing: "3 contas direto + 4 contas em WARP distintos",
+        tip: "Vale rodar em round-robin: divide a carga entre as 5 keys e dura a semana inteira.",
+      },
+      {
+        id: "nvidia",
+        name: "NVIDIA NIM (build.nvidia.com)",
+        signup: "https://build.nvidia.com/explore/discover",
+        recommended: 2,
+        max: 3,
+        strategy: "round-robin",
+        quota: "40 requests/min por key, sem limite diário claro",
+        routing: "1 direto + 1 em WARP 1 (ou 2)",
+        tip: "Os modelos Nemotron, Inkling e Minimax são daqui. Round-robin resolve bem o 40/min.",
+      },
+      {
+        id: "sandbase",
+        name: "SandBase",
+        signup: "https://sandbase.ai/signup",
+        recommended: 2,
+        max: 4,
+        strategy: "fallback",
+        quota: "Cota diária generosa",
+        routing: "WARP 1-3 + 1 rota direta de reserva",
+        tip: "Fallback: usa a conta 1 até quebrar; só então vai pra conta 2. Preserva a quota das reservas.",
+      },
+      {
+        id: "tokenrouter",
+        name: "TokenRouter",
+        signup: "https://tokenrouter.ai/register",
+        recommended: 2,
+        max: 3,
+        strategy: "round-robin",
+        quota: "Quota diária muito generosa (uma das melhores)",
+        routing: "1 direto + 1 WARP",
+        tip: "Com só 2 contas em round-robin você raramente bate o teto. Priorize no combo.",
+      },
+      {
+        id: "numes",
+        name: "Numes.ai",
+        signup: "https://numes.ai/signup",
+        recommended: 1,
+        max: 2,
+        strategy: "fallback",
+        quota: "Variável — provider mais instável da lista",
+        routing: "1 direto + opcional 1 em WARP 1",
+        tip: "Use como último recurso no combo de fallback. Não gaste tempo criando 3+ contas aqui.",
+      },
+      {
+        id: "ccode",
+        name: "CCode",
+        signup: "https://ccode.ai/register",
+        recommended: 2,
+        max: 4,
+        strategy: "fallback",
+        quota: "Pago (~$10/mês) com quota confortável",
+        routing: "WARP 1-3 + 1 reserva direta",
+        tip: "Se puder pagar, vale pelo acesso a modelos top. Combine com os gratuitos em fallback.",
+      },
+    ];
+
+    const providerCards = providers.map((p) => `
+      <details class="astral-guide-provider">
+        <summary>
+          <span class="astral-guide-dot" style="background: ${providerColor(p.id)}"></span>
+          <strong>${escapeHtml(p.name)}</strong>
+          <span class="astral-guide-badge">${p.recommended} recomend.</span>
+          <span class="astral-guide-badge astral-guide-badge-ghost">${p.strategy === "round-robin" ? "round-robin" : "fallback"}</span>
+        </summary>
+        <div class="astral-guide-provider-body">
+          <div class="astral-guide-row"><span class="astral-guide-row-label">Quota</span><span>${escapeHtml(p.quota)}</span></div>
+          <div class="astral-guide-row"><span class="astral-guide-row-label">Rota</span><span>${escapeHtml(p.routing)}</span></div>
+          <div class="astral-guide-row"><span class="astral-guide-row-label">Máx</span><span>${p.max} contas</span></div>
+          <div class="astral-guide-tip">${escapeHtml(p.tip)}</div>
+          <div class="astral-row" style="margin-top:8px">
+            <button class="astral-btn astral-btn-small" data-action="open-signup" data-url="${escapeHtml(p.signup)}">Abrir página de cadastro</button>
+          </div>
+        </div>
+      </details>
+    `).join("");
+
+    return `
+      <div class="astral-card">
+        <div class="astral-card-title">Visão geral</div>
+        <div class="astral-hint">
+          O <strong>AstralHub</strong> junta <strong>7 providers gratuitos</strong> de LLM num só
+          endpoint OpenAI-compatível (<code>${ASTRAL_BASE}/v1</code>). Pra você usar bem:
+          <ol class="astral-guide-ol">
+            <li>Cria <strong>contas</strong> em cada provider (1 ou mais)</li>
+            <li>Cada conta ganha uma <strong>rota</strong>: rota direta ou um dos 5 sandboxes <strong>WARP</strong> (IPs diferentes)</li>
+            <li>Combina várias contas num <strong>combo</strong> — vira um "modelo virtual" com estratégia
+              <em>round-robin</em> (distribui) ou <em>fallback</em> (usa a próxima quando a anterior quebra)</li>
+          </ol>
+        </div>
+      </div>
+
+      <div class="astral-card">
+        <div class="astral-card-title">Direto vs WARP — quando usar cada</div>
+        <div class="astral-hint">
+          Cada provider costuma identificar você pelo <strong>IP + token da conta</strong>. Se você tem 3 contas
+          e todas saem pelo seu IP real, o provider pode ligar uma à outra e cortar todas de uma vez.
+          Os <strong>WARP sandboxes</strong> (WARP 1-5) do AstralHub dão IPs diferentes pra cada conta.
+        </div>
+        <ul class="astral-guide-ul">
+          <li><strong>Rota direta</strong>: use pra <strong>1 conta por provider</strong>, a principal. Zero latência extra.</li>
+          <li><strong>WARP 1 a 5</strong>: contas adicionais do mesmo provider — cada uma em um WARP diferente.
+            Nunca ponha 2 contas do mesmo provider no mesmo WARP.</li>
+          <li><strong>Rotacionar WARP</strong>: no AstralHub, botão "Rotate WARP" troca o IP das sandboxes.
+            Vale rodar 1x por dia ou quando sentir que bateu rate-limit cedo.</li>
+        </ul>
+      </div>
+
+      <div class="astral-card">
+        <div class="astral-card-title">Providers suportados</div>
+        <div class="astral-hint" style="margin-bottom: 10px">Clique em cada um pra expandir os detalhes de cadastro.</div>
+        ${providerCards}
+      </div>
+
+      <div class="astral-card">
+        <div class="astral-card-title">Combos — round-robin vs fallback</div>
+        <div class="astral-hint">
+          Um <strong>combo</strong> é um modelo virtual que o AstralHub expõe no <code>/v1/models</code>
+          combinando várias contas. Você escolhe esse combo no OpenCode em vez de um modelo cru.
+        </div>
+        <div class="astral-guide-combo">
+          <div class="astral-guide-combo-card">
+            <div class="astral-guide-combo-title">🔄 Round-robin</div>
+            <div class="astral-guide-combo-sub">Distribui requests entre as contas, uma por vez</div>
+            <ul class="astral-guide-ul">
+              <li><strong>Pra quê</strong>: multiplicar a quota efetiva (3 contas × 1000 reqs/dia = 3000 reqs/dia)</li>
+              <li><strong>Use em</strong>: TokenHarbor, NVIDIA, TokenRouter — providers com várias contas de quota parecida</li>
+              <li><strong>Trade-off</strong>: se 1 conta quebrar, 1/3 dos requests falham até você remover ela</li>
+            </ul>
+          </div>
+          <div class="astral-guide-combo-card">
+            <div class="astral-guide-combo-title">🪃 Fallback</div>
+            <div class="astral-guide-combo-sub">Usa a conta 1 até quebrar, aí vai pra 2, depois 3…</div>
+            <ul class="astral-guide-ul">
+              <li><strong>Pra quê</strong>: queimar de propósito a conta 1 antes de tocar nas outras</li>
+              <li><strong>Use em</strong>: OpenCode, SandBase, Numes, CCode — providers com cota irregular ou pago</li>
+              <li><strong>Trade-off</strong>: a conta 1 queima rápido; mantém as reservas intactas</li>
+            </ul>
+          </div>
+        </div>
+        <div class="astral-hint" style="margin-top:12px">
+          <strong>Receita boa pra quem tá começando</strong>: 1 combo "mix-free" em round-robin juntando TokenHarbor +
+          NVIDIA + TokenRouter (os 3 generosos). Pra momentos de pico, 1 combo "burst" em fallback com OpenCode +
+          SandBase. CCode e Numes só se precisar.
+        </div>
+      </div>
+
+      <div class="astral-card">
+        <div class="astral-card-title">Passo-a-passo recomendado</div>
+        <ol class="astral-guide-ol">
+          <li>Instale e abra o AstralHub (<code>127.0.0.1:4319</code>) — o botão flutuante vira amarelo</li>
+          <li>Crie <strong>1 conta de cada</strong> provider pra começar; não precisa das 7 de uma vez</li>
+          <li>No AstralHub, atribua cada conta a uma rota: a primeira em "direto", as próximas em WARP 1, 2…</li>
+          <li>Teste cada conta pelo botão "Test" do AstralHub — se der verde, tá ativa</li>
+          <li>Crie 1 combo em round-robin pros providers generosos (TokenHarbor + NVIDIA + TokenRouter)</li>
+          <li>Volte na aba <strong>Instalar</strong> do plugin → clique em <strong>🚀 Instalar automático</strong></li>
+          <li>Abra conversa nova no OpenCode → selecione um modelo do grupo <strong>AstralHub (Kore)</strong></li>
+        </ol>
+      </div>
+
+      <div class="astral-card">
+        <div class="astral-card-title">Problemas comuns</div>
+        <ul class="astral-guide-ul">
+          <li><strong>"AstralHub não detectado"</strong>: confira se o executável tá rodando e que a porta 4319 tá livre (não tem outro app usando).</li>
+          <li><strong>Modelos no OpenCode somem</strong>: você reinstalou o plugin ou o <code>opencode.json</code> foi sobrescrito. Clique em Instalar de novo — é idempotente.</li>
+          <li><strong>Erro 429 (rate limit)</strong>: a conta ativa queimou. Se for combo round-robin, o AstralHub pula sozinho pra próxima. Em fallback, idem. Se for conta única, rotacione o WARP ou troque de conta.</li>
+          <li><strong>Erro 401 (unauthorized)</strong>: a API key da conta é inválida ou expirou. Recrie no painel do provider e atualize no AstralHub.</li>
+          <li><strong>Resposta muito lenta</strong>: o WARP tem overhead; se a conta direta não tem problema de rate-limit, use ela em rota direta pra latência menor.</li>
+        </ul>
+      </div>
+    `;
+  }
+
+  function bindGuideActions() {
+    bodyEl.querySelectorAll('[data-action="open-signup"]').forEach((btn) => {
+      btn.onclick = () => openExternal(btn.dataset.url);
+    });
+  }
+
+  function providerColor(id) {
+    const map = {
+      opencode: "#8459ec",
+      tokenharbor: "#4ade80",
+      nvidia: "#76b900",
+      sandbase: "#fbbf24",
+      tokenrouter: "#38bdf8",
+      numes: "#f472b6",
+      ccode: "#ff8c6b",
+    };
+    return map[id] || "#888";
   }
 
   // ---- Instalar (aba principal) ----
