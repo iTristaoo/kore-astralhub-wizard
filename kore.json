@@ -1,9 +1,9 @@
 {
   "id": "kore-astralhub-wizard",
   "name": "AstralHub Bridge",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "author": "iTristao",
-  "description": "Mostra todos os modelos do AstralHub dentro do Kore e gera a config pronta pra adicionar o AstralHub como provider no OpenCode. Os modelos passam a aparecer no seletor de modelos (Build > ...) junto com Kafox, Groq, etc.",
+  "description": "Adiciona o AstralHub como provider do OpenCode em 1 clique: todos os modelos do AstralHub (NVIDIA Nemotron, Kimi K3.1, DeepSeek V4.1, etc.) passam a aparecer no seletor do OpenCode junto com Kafox, Groq. Zero arrastar arquivo, zero copiar texto — o plugin escreve direto no opencode.json via opencode:///api/experimental/fs/write.",
   "category": "utilities",
   "entry_js": "index.js",
   "entry_css": "style.css",
