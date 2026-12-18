@@ -252,7 +252,7 @@
     fabEl = document.createElement("button");
     fabEl.id = "astral-fab";
     fabEl.type = "button";
-    fabEl.innerHTML = '<span class="astral-dot"></span><span>AstralHub</span>';
+    fabEl.innerHTML = '<span class="astral-fab-logo">A</span><span>AstralHub</span><span class="astral-dot"></span>';
     fabEl.onclick = openModal;
     document.body.appendChild(fabEl);
     if (typeof kore.registerCleanup === "function") {
@@ -276,6 +276,24 @@
   // Modal + abas
   // ========================================================================
 
+  // SVG icons (sem emoji — segue o padrao Kore)
+  const ICONS = {
+    install: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>',
+    models:  '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>',
+    guide:   '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>',
+    status:  '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>',
+    close:   '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
+    external:'<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>',
+    refresh: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>',
+  };
+
+  const TABS = [
+    { id: "install", label: "Instalar", icon: ICONS.install },
+    { id: "models",  label: "Modelos",  icon: ICONS.models  },
+    { id: "guide",   label: "Guia",     icon: ICONS.guide   },
+    { id: "status",  label: "Status",   icon: ICONS.status  },
+  ];
+
   function openModal() {
     if (backdropEl) return;
     backdropEl = document.createElement("div");
@@ -285,29 +303,55 @@
     const modal = document.createElement("div");
     modal.id = "astral-modal";
     modal.innerHTML = `
-      <div class="astral-header">
-        <div class="astral-title">AstralHub Bridge <span class="astral-badge">v1.5.2</span></div>
-        <button class="astral-close" type="button" aria-label="Fechar">×</button>
-      </div>
-      <div class="astral-tabs">
-        <button class="astral-tab" data-tab="install">Instalar</button>
-        <button class="astral-tab" data-tab="models">Modelos</button>
-        <button class="astral-tab" data-tab="guide">Guia</button>
-        <button class="astral-tab" data-tab="status">Status</button>
-      </div>
-      <div class="astral-body" id="astral-body"></div>
+      <aside class="astral-side">
+        <div class="astral-brand">
+          <div class="astral-logo">A</div>
+          <div class="astral-brand-name">AstralHub</div>
+          <div class="astral-brand-ver">v1.5</div>
+        </div>
+        ${TABS.map(t => `
+          <button class="astral-side-btn" data-tab="${t.id}" type="button">
+            <span class="astral-side-icon">${t.icon}</span>
+            <span>${t.label}</span>
+          </button>
+        `).join("")}
+        <div class="astral-side-foot">
+          <div>Bridge local pro OpenCode</div>
+          <div><a href="#" data-action="open-repo">github.com/iTristaoo/kore-astralhub-wizard</a></div>
+        </div>
+      </aside>
+      <main class="astral-main">
+        <header class="astral-main-head">
+          <div>
+            <h2 id="astral-main-title">Instalar</h2>
+            <small id="astral-main-sub">Adicione o AstralHub como provider do OpenCode</small>
+          </div>
+          <button class="astral-close" type="button" aria-label="Fechar">${ICONS.close}</button>
+        </header>
+        <div class="astral-scroll" id="astral-body"></div>
+      </main>
     `;
     backdropEl.appendChild(modal);
     document.body.appendChild(backdropEl);
     bodyEl = modal.querySelector("#astral-body");
     modal.querySelector(".astral-close").onclick = closeModal;
-    for (const btn of modal.querySelectorAll(".astral-tab")) {
+    for (const btn of modal.querySelectorAll(".astral-side-btn")) {
       btn.onclick = () => { activeTab = btn.dataset.tab; render(); };
     }
+    const repoLink = modal.querySelector('[data-action="open-repo"]');
+    if (repoLink) repoLink.onclick = (e) => { e.preventDefault(); openExternal("https://github.com/iTristaoo/kore-astralhub-wizard"); };
+
     document.addEventListener("keydown", onEscape);
     refreshState().then(() => { updateFabStatus(); render(); });
     render();
   }
+
+  const TAB_TITLES = {
+    install: ["Instalar", "Adicione o AstralHub como provider do OpenCode"],
+    models:  ["Modelos", "Catálogo ao vivo do AstralHub local"],
+    guide:   ["Guia", "Configurar contas, WARP e combos no AstralHub"],
+    status:  ["Status", "Diagnóstico do AstralHub e do OpenCode"],
+  };
 
   function closeModal() {
     if (backdropEl) { backdropEl.remove(); backdropEl = null; bodyEl = null; }
@@ -318,8 +362,15 @@
 
   function render() {
     if (!bodyEl) return;
-    const tabs = backdropEl.querySelectorAll(".astral-tab");
-    for (const t of tabs) t.dataset.active = String(t.dataset.tab === activeTab);
+    const sides = backdropEl.querySelectorAll(".astral-side-btn");
+    for (const t of sides) t.setAttribute("aria-selected", String(t.dataset.tab === activeTab));
+
+    const [title, sub] = TAB_TITLES[activeTab] || ["AstralHub Bridge", ""];
+    const titleEl = backdropEl.querySelector("#astral-main-title");
+    const subEl = backdropEl.querySelector("#astral-main-sub");
+    if (titleEl) titleEl.textContent = title;
+    if (subEl) subEl.textContent = sub;
+
     if (!state.online && activeTab !== "install") {
       bodyEl.innerHTML = renderOffline();
       bindOfflineActions();
@@ -418,8 +469,8 @@
         <summary>
           <span class="astral-guide-dot" style="background: ${providerColor(p.id)}"></span>
           <strong>${escapeHtml(p.name)}</strong>
-          <span class="astral-guide-badge">${p.recommended} recomend.</span>
-          <span class="astral-guide-badge astral-guide-badge-ghost">${p.strategy === "round-robin" ? "round-robin" : "fallback"}</span>
+          <span class="astral-tag">${p.recommended} recomend.</span>
+          <span class="astral-tag astral-tag-ghost">${p.strategy}</span>
         </summary>
         <div class="astral-guide-provider-body">
           <div class="astral-guide-row"><span class="astral-guide-row-label">Quota</span><span>${escapeHtml(p.quota)}</span></div>
@@ -427,7 +478,7 @@
           <div class="astral-guide-row"><span class="astral-guide-row-label">Máx</span><span>${p.max} contas</span></div>
           <div class="astral-guide-tip">${escapeHtml(p.tip)}</div>
           <div class="astral-row" style="margin-top:8px">
-            <button class="astral-btn astral-btn-small" data-action="open-signup" data-url="${escapeHtml(p.signup)}">Abrir página de cadastro</button>
+            <button class="astral-btn" data-action="open-signup" data-url="${escapeHtml(p.signup)}">Abrir cadastro ${ICONS.external}</button>
           </div>
         </div>
       </details>
@@ -470,38 +521,44 @@
         ${providerCards}
       </div>
 
-      <div class="astral-card">
-        <div class="astral-card-title">Combos — round-robin vs fallback</div>
-        <div class="astral-hint">
+      <section class="astral-card">
+        <div class="astral-card-head">
+          <h3>Combos — round-robin vs fallback</h3>
+        </div>
+        <p class="astral-sub">
           Um <strong>combo</strong> é um modelo virtual que o AstralHub expõe no <code>/v1/models</code>
           combinando várias contas. Você escolhe esse combo no OpenCode em vez de um modelo cru.
-        </div>
-        <div class="astral-guide-combo">
-          <div class="astral-guide-combo-card">
-            <div class="astral-guide-combo-title">🔄 Round-robin</div>
-            <div class="astral-guide-combo-sub">Distribui requests entre as contas, uma por vez</div>
+        </p>
+        <div class="astral-grid-2">
+          <div class="astral-stat-card">
+            <div class="astral-card-head">
+              <h3>Round-robin</h3>
+            </div>
+            <p class="astral-sub">Distribui requests entre as contas, uma por vez.</p>
             <ul class="astral-guide-ul">
-              <li><strong>Pra quê</strong>: multiplicar a quota efetiva (3 contas × 1000 reqs/dia = 3000 reqs/dia)</li>
-              <li><strong>Use em</strong>: TokenHarbor, NVIDIA, TokenRouter — providers com várias contas de quota parecida</li>
-              <li><strong>Trade-off</strong>: se 1 conta quebrar, 1/3 dos requests falham até você remover ela</li>
+              <li><strong>Pra quê</strong>: multiplicar a quota efetiva (3 contas × 1000 reqs = 3000 reqs)</li>
+              <li><strong>Use em</strong>: TokenHarbor, NVIDIA, TokenRouter</li>
+              <li><strong>Trade-off</strong>: se 1 conta quebrar, 1/3 dos requests falham</li>
             </ul>
           </div>
-          <div class="astral-guide-combo-card">
-            <div class="astral-guide-combo-title">🪃 Fallback</div>
-            <div class="astral-guide-combo-sub">Usa a conta 1 até quebrar, aí vai pra 2, depois 3…</div>
+          <div class="astral-stat-card">
+            <div class="astral-card-head">
+              <h3>Fallback</h3>
+            </div>
+            <p class="astral-sub">Usa a conta 1 até quebrar, aí vai pra 2, depois 3…</p>
             <ul class="astral-guide-ul">
-              <li><strong>Pra quê</strong>: queimar de propósito a conta 1 antes de tocar nas outras</li>
-              <li><strong>Use em</strong>: OpenCode, SandBase, Numes, CCode — providers com cota irregular ou pago</li>
-              <li><strong>Trade-off</strong>: a conta 1 queima rápido; mantém as reservas intactas</li>
+              <li><strong>Pra quê</strong>: queimar a conta 1 antes de tocar nas reservas</li>
+              <li><strong>Use em</strong>: OpenCode, SandBase, Numes, CCode</li>
+              <li><strong>Trade-off</strong>: a conta 1 queima rápido</li>
             </ul>
           </div>
         </div>
-        <div class="astral-hint" style="margin-top:12px">
-          <strong>Receita boa pra quem tá começando</strong>: 1 combo "mix-free" em round-robin juntando TokenHarbor +
-          NVIDIA + TokenRouter (os 3 generosos). Pra momentos de pico, 1 combo "burst" em fallback com OpenCode +
-          SandBase. CCode e Numes só se precisar.
-        </div>
-      </div>
+        <p class="astral-sub" style="margin-top:12px">
+          <strong>Receita boa pra quem tá começando</strong>: 1 combo "mix-free" em round-robin
+          juntando TokenHarbor + NVIDIA + TokenRouter (os 3 generosos). Pra pico, 1 combo "burst"
+          em fallback com OpenCode + SandBase. CCode e Numes só se precisar.
+        </p>
+      </section>
 
       <div class="astral-card">
         <div class="astral-card-title">Passo-a-passo recomendado</div>
@@ -559,70 +616,52 @@
   function renderInstall() {
     if (!state.online) return renderOffline();
     return `
-      <div class="astral-card">
-        <div class="astral-card-title">Integração com o OpenCode</div>
-        <div class="astral-hint">
-          AstralHub detectado com <strong>${state.models.length} modelos</strong>.
-          Tem 2 opções: instalar o <strong>auto-sync</strong> (recomendado — fica em background e atualiza
-          sozinho toda vez que você conectar/desconectar conta no AstralHub) ou só o <strong>instalador
-          de 1 vez</strong>.
+      <section class="astral-card">
+        <div class="astral-card-head">
+          <h3>Auto-sync</h3>
+          <span class="astral-tag">recomendado</span>
         </div>
-        <div id="astral-install-feedback" class="astral-hint" style="margin-top:10px"></div>
-      </div>
+        <p class="astral-sub">
+          Um processo fica em background verificando o AstralHub a cada 20 segundos.
+          Quando detecta mudança, grava os ${state.models.length} modelos no
+          <code>opencode.json</code> preservando o resto. Conectou conta nova? Em 20 segundos
+          tá lá. Instala uma vez, acabou.
+        </p>
+        <div class="astral-row">
+          <button class="astral-btn primary" data-action="download-watcher">Baixar auto-sync</button>
+          <button class="astral-btn" data-action="download-watcher-uninstall">Desinstalar</button>
+          <a href="#" data-action="view-watcher-source" class="astral-link-right">ver código fonte ${ICONS.external}</a>
+        </div>
+        <div id="astral-install-feedback" class="astral-sub" style="margin-top:4px"></div>
+      </section>
 
-      <div class="astral-card">
-        <div class="astral-card-title">🔁 Auto-sync (recomendado)</div>
-        <div class="astral-hint">
-          Instala 1 vez e <strong>pra sempre</strong> é automático. Um processo em background verifica
-          o AstralHub a cada 20 segundos e atualiza o <code>opencode.json</code> assim que detectar
-          mudança de modelos. Conectou conta nova? 20 segundos depois os modelos já tão lá.
+      <section class="astral-card">
+        <div class="astral-card-head">
+          <h3>Instalador de uma vez</h3>
         </div>
-        <div class="astral-row" style="margin-top:12px">
-          <button class="astral-btn astral-btn-primary" data-action="download-watcher">🔁 Baixar auto-sync</button>
-          <button class="astral-btn astral-btn-small" data-action="download-watcher-uninstall">Desinstalar auto-sync</button>
+        <p class="astral-sub">
+          Alternativa manual — você roda o <code>install.bat</code> cada vez que quiser atualizar.
+          Mesma lógica, sem o watcher em background.
+        </p>
+        <div class="astral-row">
+          <button class="astral-btn" data-action="download-installer">Baixar install.bat</button>
+          <a href="#" data-action="view-source" class="astral-link-right">ver código fonte ${ICONS.external}</a>
         </div>
-        <details class="astral-guide-provider" style="margin-top:10px">
-          <summary><strong>Como funciona por dentro</strong></summary>
-          <div class="astral-guide-provider-body">
-            <ul class="astral-guide-ul" style="margin-top:0">
-              <li>Copia <code>astral-watcher.ps1</code> pra <code>%LOCALAPPDATA%\\AstralHubWatcher\\</code></li>
-              <li>Cria atalho em <code>shell:startup</code> que roda o watcher escondido no boot do Windows</li>
-              <li>Inicia o watcher agora mesmo — sem reboot</li>
-              <li>Watcher usa mutex Global pra garantir uma instância só</li>
-              <li>Log em <code>~/.config/opencode/astral-watcher.log</code> (rotaciona em 500 linhas)</li>
-              <li>Cada 20s: <code>GET /v1/models</code>, hash MD5 — se mudou, mescla + grava com atomic rename</li>
-              <li>AstralHub offline? Ignora silencioso, nenhum log, nenhum erro</li>
-            </ul>
-            <div class="astral-row" style="margin-top:8px">
-              <button class="astral-btn astral-btn-small" data-action="view-watcher-source">Ver código fonte</button>
-            </div>
-          </div>
-        </details>
-      </div>
+      </section>
 
-      <div class="astral-card">
-        <div class="astral-card-title">⚡ Instalador de 1 vez</div>
-        <div class="astral-hint">
-          Alternativa "manual": baixa o <code>install.bat</code>, você executa toda vez que quiser
-          atualizar. Mesma lógica, só que sem o watcher em background.
+      <section class="astral-card">
+        <div class="astral-card-head">
+          <h3>Contas & WARP</h3>
         </div>
-        <div class="astral-row" style="margin-top:12px">
-          <button class="astral-btn" data-action="download-installer">⚡ Baixar instalador 1-vez</button>
-          <a href="#" data-action="view-source" class="astral-link-right">ver código fonte</a>
-        </div>
-      </div>
-
-      <div class="astral-card">
-        <div class="astral-card-title">Gerenciar contas & WARP</div>
-        <div class="astral-hint">
-          Criar contas, rotacionar WARP e configurar combos é feito na UI/CLI do próprio AstralHub.
-          Veja a aba <strong>Guia</strong> aqui do plugin pra receita completa dos 7 providers.
-        </div>
-        <div class="astral-row" style="margin-top:10px">
-          <button class="astral-btn" data-action="open-astralhub">Abrir repo do AstralHub</button>
+        <p class="astral-sub">
+          Criar contas, rotacionar WARP e configurar combos é feito dentro do próprio AstralHub.
+          Veja a aba <strong>Guia</strong> aqui pra receita completa dos 7 providers.
+        </p>
+        <div class="astral-row">
+          <button class="astral-btn" data-action="open-astralhub">Abrir AstralHub no GitHub ${ICONS.external}</button>
           <button class="astral-btn" data-action="refresh">Atualizar status</button>
         </div>
-      </div>
+      </section>
     `;
   }
 
@@ -732,38 +771,49 @@
       `;
     }
     const grouped = modelsByProvider();
+    // Deduplica por name (AstralHub expoe cada modelo 2x: id curto + id com prefixo)
+    const dedupeGroup = (items) => {
+      const seen = new Map();
+      for (const m of items.sort((a, b) => (a.id || "").length - (b.id || "").length)) {
+        const key = m.name || m.id;
+        if (!seen.has(key)) seen.set(key, m);
+      }
+      return Array.from(seen.values());
+    };
     return `
-      <div class="astral-card">
-        <div class="astral-card-title">${state.models.length} modelos em ${grouped.length} providers</div>
-        <div class="astral-hint">
-          Lista ao vivo de <code>/v1/models</code> do AstralHub.
-          ${state.installed
-            ? (state.installedModelCount === state.models.length
-                ? "Todos já instalados no OpenCode."
-                : `${state.installedModelCount}/${state.models.length} instalados — clique em Atualizar na aba Instalar.`)
-            : "Clique em <strong>Instalar</strong> na aba ao lado pra ativar no OpenCode."}
+      <section class="astral-card">
+        <div class="astral-card-head">
+          <h3>Catálogo do AstralHub</h3>
+          <span class="astral-tag">${state.models.length} modelos · ${grouped.length} providers</span>
         </div>
-        <div class="astral-row" style="margin-top:10px">
-          <button class="astral-btn" data-action="refresh-models">Atualizar lista</button>
+        <p class="astral-sub">
+          Lista ao vivo de <code>/v1/models</code> no <code>${ASTRAL_BASE}</code>.
+          Instale o auto-sync pra o OpenCode acompanhar automaticamente.
+        </p>
+        <div class="astral-row">
+          <button class="astral-btn" data-action="refresh-models">Recarregar</button>
         </div>
-      </div>
-      ${grouped.map(([owner, items]) => `
-        <div class="astral-card">
-          <div class="astral-card-title">${escapeHtml(PROVIDER_LABEL[owner] || owner)} <span class="astral-count">${items.length}</span></div>
+      </section>
+      ${grouped.map(([owner, items]) => {
+        const deduped = dedupeGroup(items);
+        return `
+        <section class="astral-card">
+          <div class="astral-card-head">
+            <h3>${escapeHtml(PROVIDER_LABEL[owner] || owner)}</h3>
+            <span class="astral-tag astral-tag-ghost">${deduped.length}${deduped.length !== items.length ? ` <span class="astral-sub">(${items.length} com alias)</span>` : ""}</span>
+          </div>
           <div class="astral-model-list">
-            ${items.map(m => `
+            ${deduped.map(m => `
               <div class="astral-model">
                 <div class="astral-model-name">${escapeHtml(m.name || m.id)}</div>
                 <div class="astral-model-meta">
-                  <code>${escapeHtml(m.id)}</code>
-                  ${m.context_window ? `· ctx ${formatNum(m.context_window)}` : ""}
-                  ${m.max_output_tokens ? `· out ${formatNum(m.max_output_tokens)}` : ""}
+                  <code class="astral-mono">${escapeHtml(m.id)}</code>${m.context_window ? ` · ctx ${formatNum(m.context_window)}` : ""}${m.max_output_tokens ? ` · out ${formatNum(m.max_output_tokens)}` : ""}
                 </div>
               </div>
             `).join("")}
           </div>
-        </div>
-      `).join("")}
+        </section>
+      `;}).join("")}
     `;
   }
 
@@ -781,63 +831,55 @@
     const accEnabled = (h.accounts && h.accounts.enabled) || 0;
     const providers = Array.isArray(h.providers) ? h.providers : [];
     const uptime = typeof h.uptimeMs === "number" ? Math.round(h.uptimeMs / 1000) : null;
+    const warpUp = warp.filter(w => w && w.enabled).length;
 
     return `
-      <div class="astral-card">
-        <div class="astral-card-title">AstralHub</div>
-        <div class="astral-status-grid">
-          <div class="astral-stat">
-            <div class="astral-stat-label">Conexão</div>
-            <div class="astral-stat-value astral-good">Online${h.version ? ` · v${escapeHtml(h.version)}` : ""}</div>
-          </div>
-          <div class="astral-stat">
-            <div class="astral-stat-label">Bridge TLS</div>
-            <div class="astral-stat-value ${bridgeUp ? "astral-good" : "astral-warn"}">${bridgeUp ? "Up" : "Down"}</div>
-          </div>
-          <div class="astral-stat">
-            <div class="astral-stat-label">WARP sandboxes</div>
-            <div class="astral-stat-value">${warp.filter(w => w && w.enabled).length}<span class="astral-sub"> / ${warp.length}</span></div>
-          </div>
-          <div class="astral-stat">
-            <div class="astral-stat-label">Contas</div>
-            <div class="astral-stat-value">${accEnabled}<span class="astral-sub"> / ${accTotal}</span></div>
-          </div>
-          <div class="astral-stat">
-            <div class="astral-stat-label">Providers</div>
-            <div class="astral-stat-value">${providers.length}</div>
-          </div>
-          <div class="astral-stat">
-            <div class="astral-stat-label">Modelos</div>
-            <div class="astral-stat-value">${state.models.length}</div>
-          </div>
-          ${uptime != null ? `
-          <div class="astral-stat">
-            <div class="astral-stat-label">Uptime</div>
-            <div class="astral-stat-value">${formatUptime(uptime)}</div>
-          </div>` : ""}
+      <section class="astral-card">
+        <div class="astral-card-head">
+          <h3>AstralHub</h3>
+          ${h.version ? `<span class="astral-tag">v${escapeHtml(h.version)}</span>` : ""}
         </div>
-      </div>
-
-      <div class="astral-card">
-        <div class="astral-card-title">OpenCode</div>
-        <div class="astral-status-grid">
-          <div class="astral-stat">
-            <div class="astral-stat-label">Provider astralhub</div>
-            <div class="astral-stat-value ${state.installed ? "astral-good" : "astral-warn"}">${state.installed ? "Instalado" : "Não instalado"}</div>
-          </div>
-          <div class="astral-stat">
-            <div class="astral-stat-label">Modelos no opencode.json</div>
-            <div class="astral-stat-value">${state.installedModelCount}<span class="astral-sub"> / ${state.models.length}</span></div>
-          </div>
-          <div class="astral-stat" style="grid-column: 1 / -1">
-            <div class="astral-stat-label">Config path</div>
-            <div class="astral-stat-value" style="font-size:12px; font-weight:400">${state.configPath ? `<code>${escapeHtml(state.configPath)}</code>` : "(não encontrado)"}</div>
-          </div>
+        <div class="astral-grid-3">
+          ${statTile("Conexão", "Online", "good")}
+          ${statTile("Bridge TLS", bridgeUp ? "Up" : "Down", bridgeUp ? "good" : "warn")}
+          ${statTile("Uptime", uptime != null ? formatUptime(uptime) : "—")}
         </div>
-      </div>
+        <div class="astral-grid-3">
+          ${statTile("Modelos", String(state.models.length))}
+          ${statTile("Contas", `${accEnabled}<span class="astral-sub"> / ${accTotal}</span>`)}
+          ${statTile("Providers", String(providers.length))}
+        </div>
+        <div class="astral-grid-3">
+          ${statTile("WARP ativos", `${warpUp}<span class="astral-sub"> / ${warp.length}</span>`)}
+          ${statTile("Endpoint", `<code class="astral-mono">${ASTRAL_BASE}</code>`)}
+          ${statTile("Config", h.configPath ? `<code class="astral-mono">${escapeHtml(String(h.configPath).split(/[\\/]/).pop() || "")}</code>` : "—")}
+        </div>
+      </section>
 
-      <div class="astral-row">
-        <button class="astral-btn" data-action="refresh">Atualizar</button>
+      <section class="astral-card">
+        <div class="astral-card-head">
+          <h3>OpenCode</h3>
+          <span class="astral-tag astral-tag-ghost">via watcher</span>
+        </div>
+        <p class="astral-sub">
+          A UI nativa do OpenCode no release do Kore não expõe a API de config pro plugin,
+          então não dá pra ler o <code>opencode.json</code> daqui pra confirmar o estado do provider.
+          Se você rodou o <code>install.bat</code> ou instalou o auto-sync, o bloco <code>astralhub</code>
+          tá lá — só ver abrindo uma conversa nova no OpenCode.
+        </p>
+        <div class="astral-row">
+          <button class="astral-btn" data-action="refresh">Atualizar</button>
+        </div>
+      </section>
+    `;
+  }
+
+  function statTile(label, valueHtml, state) {
+    const cls = state ? ` astral-stat-${state}` : "";
+    return `
+      <div class="astral-stat-card">
+        <div class="astral-stat-label">${escapeHtml(label)}</div>
+        <div class="astral-stat${cls}">${valueHtml}</div>
       </div>
     `;
   }
