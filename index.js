@@ -182,28 +182,41 @@
     };
   }
 
-  async function installOrSync() {
-    state.lastError = null;
-    if (!state.online) throw new Error("AstralHub não está rodando em 127.0.0.1:4319.");
-    if (!state.models.length) throw new Error("AstralHub não tem modelos disponíveis. Adicione pelo menos uma conta.");
-
+  // Tenta instalar via opencode:///api/* (só funciona em dev/local builds do Kore —
+  // no release atual a feature "opencode_api" tá off, então cai no fallback).
+  async function tryAutoInstall() {
     const cfg = await readOpenCodeConfig();
-    if (!cfg) throw new Error("Não consegui ler o opencode.json via opencode:///api/config.");
-
+    if (!cfg) return null; // sem acesso → cai no fallback manual
     const newInfo = deepClone(cfg.info);
     if (!newInfo.providers || typeof newInfo.providers !== "object") newInfo.providers = {};
-
     const newBlock = buildProviderBlock();
     const prev = newInfo.providers[PROVIDER_ID];
-    // Preserva apiKey customizada se o user tiver trocado.
     if (prev && prev.settings && typeof prev.settings.apiKey === "string" && prev.settings.apiKey.trim()) {
       newBlock.settings.apiKey = prev.settings.apiKey;
     }
     newInfo.providers[PROVIDER_ID] = newBlock;
-
     const text = JSON.stringify(newInfo, null, 2) + "\n";
-    await ocWriteFile(cfg.path, text);
-    return { path: cfg.path, modelsCount: Object.keys(newBlock.models).length };
+    try {
+      await ocWriteFile(cfg.path, text);
+      return { path: cfg.path, modelsCount: Object.keys(newBlock.models).length };
+    } catch {
+      return null;
+    }
+  }
+
+  // Snippet pra colar dentro de "providers": {…} no opencode.json.
+  function configSnippetAsText() {
+    return JSON.stringify({ [PROVIDER_ID]: buildProviderBlock() }, null, 2);
+  }
+
+  async function copyConfigSnippet() {
+    const text = configSnippetAsText();
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   function deepClone(obj) {
@@ -254,11 +267,8 @@
   function updateFabStatus() {
     if (!fabEl) return;
     fabEl.classList.toggle("astral-online", state.online);
-    fabEl.classList.toggle("astral-installed", state.online && state.installed);
     fabEl.title = state.online
-      ? (state.installed
-          ? `AstralHub integrado · ${state.installedModelCount} modelos no OpenCode`
-          : `AstralHub online · ${state.models.length} modelos prontos pra instalar`)
+      ? `AstralHub online · ${state.models.length} modelos`
       : "AstralHub offline";
   }
 
@@ -276,7 +286,7 @@
     modal.id = "astral-modal";
     modal.innerHTML = `
       <div class="astral-header">
-        <div class="astral-title">AstralHub Bridge <span class="astral-badge">v1.3</span></div>
+        <div class="astral-title">AstralHub Bridge <span class="astral-badge">v1.3.1</span></div>
         <button class="astral-close" type="button" aria-label="Fechar">×</button>
       </div>
       <div class="astral-tabs">
@@ -541,50 +551,55 @@
   // ---- Instalar (aba principal) ----
   function renderInstall() {
     if (!state.online) return renderOffline();
-    const needsSync = state.installed && state.installedModelCount !== state.models.length;
-    const primaryLabel = state.installed
-      ? (needsSync ? `🔄 Atualizar (${state.installedModelCount} → ${state.models.length} modelos)` : "✓ Instalado — sincronizar novamente")
-      : `🚀 Instalar automático (${state.models.length} modelos)`;
-    const statusLine = state.installed
-      ? (needsSync
-          ? `<span class="astral-good">✓ Instalado</span>, mas o AstralHub tem ${state.models.length} modelos agora (você tem ${state.installedModelCount}).`
-          : `<span class="astral-good">✓ Tudo em dia.</span> ${state.installedModelCount} modelos do AstralHub ativos no OpenCode.`)
-      : `AstralHub detectado com <strong>${state.models.length} modelos</strong>. Clique no botão abaixo pra adicionar como provider do OpenCode.`;
-    const err = state.lastError
-      ? `<div class="astral-card astral-err"><div class="astral-card-title">Último erro</div><div class="astral-hint">${escapeHtml(state.lastError)}</div></div>`
-      : "";
     return `
       <div class="astral-card">
         <div class="astral-card-title">Integração com o OpenCode</div>
-        <div class="astral-hint">${statusLine}</div>
+        <div class="astral-hint">
+          AstralHub detectado com <strong>${state.models.length} modelos</strong>.
+          Vou gerar o bloco <code>astralhub</code> pro seu <code>opencode.json</code> — depois de
+          colar, os modelos aparecem no seletor (<em>Build > …</em>) junto com Kafox, Groq etc.
+        </div>
         <div class="astral-row" style="margin-top:14px">
-          <button class="astral-btn astral-btn-primary" data-action="install">${primaryLabel}</button>
-          <button class="astral-btn" data-action="refresh">Atualizar status</button>
+          <button class="astral-btn astral-btn-primary" data-action="copy-config">📋 Copiar config</button>
+          <button class="astral-btn" data-action="open-config-dir">📁 Abrir pasta do opencode.json</button>
+          <button class="astral-btn" data-action="refresh">Atualizar</button>
         </div>
         <div id="astral-install-feedback" class="astral-hint" style="margin-top:10px"></div>
       </div>
 
       <div class="astral-card">
-        <div class="astral-card-title">Como funciona</div>
-        <div class="astral-hint">
-          O plugin lê o seu <code>opencode.json</code> via <code>opencode:///api/config</code>
-          (protocolo interno do Kore, já autenticado), adiciona um bloco
-          <strong>${PROVIDER_ID}</strong> apontando pra <code>${ASTRAL_BASE}/v1</code>, com todos
-          os ${state.models.length} modelos do AstralHub, e escreve de volta via
-          <code>/api/experimental/fs/write</code>.
-          <br/><br/>
-          Depois é só abrir uma conversa nova no OpenCode: <strong>AstralHub (Kore)</strong>
-          aparece no seletor de modelos (<em>Build > …</em>) junto com Kafox, Groq etc.
-        </div>
+        <div class="astral-card-title">Passos</div>
+        <ol class="astral-guide-ol">
+          <li>Clique em <strong>📋 Copiar config</strong> (snippet com os ${state.models.length} modelos vai pro clipboard)</li>
+          <li>Clique em <strong>📁 Abrir pasta do opencode.json</strong> (abre no seu explorador de arquivos)</li>
+          <li>Abra o <code>opencode.json</code> num editor</li>
+          <li>Dentro de <code>"providers": { … }</code>, cole o bloco copiado
+            (lembra da vírgula depois do último provider existente, tipo <em>kafox</em>)</li>
+          <li>Salve e abra conversa nova no OpenCode → grupo <strong>AstralHub (Kore)</strong> aparece no seletor</li>
+        </ol>
       </div>
 
-      ${err}
+      <div class="astral-card">
+        <div class="astral-card-title">Preview do snippet</div>
+        <pre class="astral-code" id="astral-config"><code>${escapeHtml(configSnippetAsText())}</code></pre>
+      </div>
+
+      <div class="astral-card">
+        <div class="astral-card-title">Por que não é 1 clique?</div>
+        <div class="astral-hint">
+          Tentei usar <code>opencode:///api/experimental/fs/write</code> pra escrever o arquivo
+          direto — mas no build de release do Kore essa API (flag <code>opencode_api</code>)
+          está desligada ("unavailable in releases"). Quando ela voltar a ser liberada, atualizo
+          o plugin e volta a ser 1 clique.
+        </div>
+      </div>
 
       <div class="astral-card">
         <div class="astral-card-title">Gerenciar contas & WARP</div>
         <div class="astral-hint">
           Criar contas, rotacionar WARP e configurar combos é feito na UI/CLI do próprio
           AstralHub — o <code>/api/*</code> admin dele rejeita cross-origin do Kore.
+          Dá uma olhada na aba <strong>Guia</strong> aqui do plugin pra saber o que fazer lá.
         </div>
         <div class="astral-row" style="margin-top:10px">
           <button class="astral-btn" data-action="open-astralhub">Abrir repo do AstralHub</button>
@@ -594,30 +609,64 @@
   }
 
   function bindInstallActions() {
-    const btn = bodyEl.querySelector('[data-action="install"]');
     const fb = bodyEl.querySelector("#astral-install-feedback");
-    if (btn) btn.onclick = async () => {
-      btn.disabled = true;
-      const old = btn.textContent;
-      btn.textContent = "Instalando…";
-      if (fb) fb.textContent = "Lendo opencode.json e escrevendo com o AstralHub…";
-      try {
-        const res = await installOrSync();
-        if (fb) fb.innerHTML = `<span class="astral-good">✓ Instalado em <code>${escapeHtml(res.path)}</code> com ${res.modelsCount} modelos.</span><br/>Abra uma conversa nova no OpenCode pra ver os modelos no seletor.`;
-        toast(`AstralHub integrado · ${res.modelsCount} modelos ativos`, 5000);
+    const copy = bodyEl.querySelector('[data-action="copy-config"]');
+    if (copy) copy.onclick = async () => {
+      copy.disabled = true;
+      const old = copy.textContent;
+      copy.textContent = "Copiando…";
+      // Tenta a rota automática primeiro (silenciosamente).
+      const auto = await tryAutoInstall();
+      if (auto) {
+        if (fb) fb.innerHTML = `<span class="astral-good">✓ Instalado automático em <code>${escapeHtml(auto.path)}</code> com ${auto.modelsCount} modelos.</span> Abra conversa nova no OpenCode.`;
+        toast(`AstralHub integrado · ${auto.modelsCount} modelos`, 5000);
+        copy.textContent = "✓ Instalado";
         await refreshState();
         updateFabStatus();
-        // Não re-renderiza tudo pra não limpar o feedback.
-        setTimeout(() => render(), 1200);
-      } catch (e) {
-        state.lastError = e.message || String(e);
-        if (fb) fb.innerHTML = `<span class="astral-bad">❌ ${escapeHtml(state.lastError)}</span>`;
-        toast("Falhou: " + state.lastError.slice(0, 80), 5500);
-      } finally {
-        btn.disabled = false;
-        btn.textContent = old;
+        setTimeout(() => { copy.textContent = old; copy.disabled = false; }, 2500);
+        return;
+      }
+      // Fallback: copia pro clipboard.
+      const ok = await copyConfigSnippet();
+      if (ok) {
+        if (fb) fb.innerHTML = `<span class="astral-good">📋 Snippet copiado!</span> Agora cole dentro de <code>"providers"</code> no <code>opencode.json</code>.`;
+        toast("Copiado — cole dentro de \"providers\" no opencode.json", 5000);
+        copy.textContent = "✓ Copiado";
+      } else {
+        // Última: seleciona o <pre> pro user Ctrl+C
+        const pre = bodyEl.querySelector("#astral-config");
+        if (pre) {
+          const range = document.createRange();
+          range.selectNodeContents(pre);
+          const sel = window.getSelection();
+          sel.removeAllRanges();
+          sel.addRange(range);
+        }
+        if (fb) fb.innerHTML = `<span class="astral-warn">Clipboard bloqueado.</span> Snippet selecionado, use Ctrl+C.`;
+        copy.textContent = "Selecionado";
+      }
+      setTimeout(() => { copy.textContent = old; copy.disabled = false; }, 2500);
+    };
+
+    const openDir = bodyEl.querySelector('[data-action="open-config-dir"]');
+    if (openDir) openDir.onclick = async () => {
+      // Tenta abrir a pasta via /api/open-url do Kore daemon.
+      // Pode falhar porque só aceita http(s) — se falhar, mostra o caminho pro user copiar.
+      const userProfile = await guessUserProfile();
+      const dirUrl = `file:///${userProfile}/.config/opencode/`;
+      try {
+        await openExternal(dirUrl);
+        toast("Abrindo pasta do opencode.json…", 3500);
+      } catch {
+        try {
+          await navigator.clipboard.writeText(`${userProfile}/.config/opencode/opencode.json`);
+          toast("Caminho copiado pro clipboard — cole no Win+R ou no explorador.", 5000);
+        } catch {
+          toast(`Caminho: ${userProfile}/.config/opencode/opencode.json`, 7000);
+        }
       }
     };
+
     const refresh = bodyEl.querySelector('[data-action="refresh"]');
     if (refresh) refresh.onclick = async () => {
       refresh.disabled = true;
@@ -627,6 +676,17 @@
     };
     const open = bodyEl.querySelector('[data-action="open-astralhub"]');
     if (open) open.onclick = () => openExternal("https://github.com/saimuelbr/astralhub");
+  }
+
+  async function guessUserProfile() {
+    // Best-effort pra Windows: tenta inferir de várias fontes.
+    // Plugin JS não tem acesso a env vars — a estimativa é via config path do OpenCode.
+    if (state.configPath) {
+      const idx = state.configPath.replace(/\\/g, "/").indexOf("/.config/opencode");
+      if (idx > 0) return state.configPath.replace(/\\/g, "/").substring(0, idx);
+    }
+    // Fallback: path padrão do Windows.
+    return "C:/Users/SEU_USUARIO";
   }
 
   // ---- Modelos ----
