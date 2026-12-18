@@ -1,7 +1,7 @@
 {
   "id": "kore-astralhub-wizard",
   "name": "AstralHub Bridge",
-  "version": "1.6.1",
+  "version": "1.6.2",
   "author": "iTristao",
   "description": "Adiciona o AstralHub como provider do OpenCode em modo auto-sync: um watcher roda em background e atualiza o opencode.json automaticamente toda vez que você conecta/desconecta conta no AstralHub (poll a cada 20s). Inclui guia completo em PT-BR de contas, WARP e combos. Instalação 1-clique via .bat/.ps1 local (sem compilar .exe, sem SmartScreen).",
   "category": "utilities",
