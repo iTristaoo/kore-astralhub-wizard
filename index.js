@@ -303,20 +303,20 @@
     const modal = document.createElement("div");
     modal.id = "astral-modal";
     modal.innerHTML = `
-      <aside class="astral-side">
+      <div class="astral-side">
         <div class="astral-brand">
           <div class="astral-logo">A</div>
           <div class="astral-brand-name">AstralHub</div>
           <div class="astral-brand-ver">v1.6</div>
         </div>
-        <nav class="astral-side-nav">
+        <div class="astral-side-nav">
           ${TABS.map(t => `
             <button class="astral-side-btn" data-tab="${t.id}" type="button">
               <span class="astral-side-icon">${t.icon}</span>
               <span>${t.label}</span>
             </button>
           `).join("")}
-        </nav>
+        </div>
 
         <div class="astral-side-status" id="astral-side-status"></div>
 
@@ -330,17 +330,17 @@
             ${ICONS.external}
           </a>
         </div>
-      </aside>
-      <main class="astral-main">
-        <header class="astral-main-head">
+      </div>
+      <div class="astral-main">
+        <div class="astral-main-head">
           <div>
             <h2 id="astral-main-title">Instalar</h2>
             <small id="astral-main-sub">Adicione o AstralHub como provider do OpenCode</small>
           </div>
           <button class="astral-close" type="button" aria-label="Fechar">${ICONS.close}</button>
-        </header>
+        </div>
         <div class="astral-scroll" id="astral-body"></div>
-      </main>
+      </div>
     `;
     backdropEl.appendChild(modal);
     document.body.appendChild(backdropEl);
@@ -534,7 +534,7 @@
         ${providerCards}
       </div>
 
-      <section class="astral-card">
+      <div class="astral-card">
         <div class="astral-card-head">
           <h3>Combos — round-robin vs fallback</h3>
         </div>
@@ -571,7 +571,7 @@
           juntando TokenHarbor + NVIDIA + TokenRouter (os 3 generosos). Pra pico, 1 combo "burst"
           em fallback com OpenCode + SandBase. CCode e Numes só se precisar.
         </p>
-      </section>
+      </div>
 
       <div class="astral-card">
         <div class="astral-card-title">Passo-a-passo recomendado</div>
@@ -581,7 +581,7 @@
           <li>No AstralHub, atribua cada conta a uma rota: a primeira em "direto", as próximas em WARP 1, 2…</li>
           <li>Teste cada conta pelo botão "Test" do AstralHub — se der verde, tá ativa</li>
           <li>Crie 1 combo em round-robin pros providers generosos (TokenHarbor + NVIDIA + TokenRouter)</li>
-          <li>Volte na aba <strong>Instalar</strong> do plugin → clique em <strong>🚀 Instalar automático</strong></li>
+          <li>Volte na aba <strong>Instalar</strong> do plugin → clique em <strong>Baixar auto-sync</strong> e rode o <code>install-watcher.bat</code></li>
           <li>Abra conversa nova no OpenCode → selecione um modelo do grupo <strong>AstralHub (Kore)</strong></li>
         </ol>
       </div>
@@ -629,7 +629,7 @@
   function renderInstall() {
     if (!state.online) return renderOffline();
     return `
-      <section class="astral-card">
+      <div class="astral-card">
         <div class="astral-card-head">
           <h3>Auto-sync</h3>
           <span class="astral-tag">recomendado</span>
@@ -646,9 +646,9 @@
           <a href="#" data-action="view-watcher-source" class="astral-link-right">ver código fonte ${ICONS.external}</a>
         </div>
         <div id="astral-install-feedback" class="astral-sub" style="margin-top:4px"></div>
-      </section>
+      </div>
 
-      <section class="astral-card">
+      <div class="astral-card">
         <div class="astral-card-head">
           <h3>Instalador de uma vez</h3>
         </div>
@@ -660,9 +660,9 @@
           <button class="astral-btn" data-action="download-installer">Baixar install.bat</button>
           <a href="#" data-action="view-source" class="astral-link-right">ver código fonte ${ICONS.external}</a>
         </div>
-      </section>
+      </div>
 
-      <section class="astral-card">
+      <div class="astral-card">
         <div class="astral-card-head">
           <h3>Contas & WARP</h3>
         </div>
@@ -674,7 +674,7 @@
           <button class="astral-btn" data-action="open-astralhub">Abrir AstralHub no GitHub ${ICONS.external}</button>
           <button class="astral-btn" data-action="refresh">Atualizar status</button>
         </div>
-      </section>
+      </div>
     `;
   }
 
@@ -693,11 +693,11 @@
         await openExternal(WATCHER_PS1_URL);
         await new Promise(r => setTimeout(r, 400));
         await openExternal(WATCHER_INSTALLER_URL);
-        if (fb) fb.innerHTML = `<span class="astral-good">📥 2 arquivos baixados.</span> Abra a pasta Downloads, confirme que <code>astral-watcher.ps1</code> e <code>install-watcher.bat</code> estão juntos, e dê duplo-clique no <code>install-watcher.bat</code>.`;
+        if (fb) fb.innerHTML = `<span class="astral-good">2 arquivos baixados.</span> Abra a pasta Downloads, confirme que <code>astral-watcher.ps1</code> e <code>install-watcher.bat</code> estão juntos, e dê duplo-clique no <code>install-watcher.bat</code>.`;
         toast("2 arquivos baixados — rode o install-watcher.bat", 6000);
-        dlWatcher.textContent = "✓ Baixado";
+        dlWatcher.textContent = "Baixado";
       } catch (e) {
-        if (fb) fb.innerHTML = `<span class="astral-bad">❌ ${escapeHtml(e.message || "Erro no download.")}</span>`;
+        if (fb) fb.innerHTML = `<span class="astral-bad">${escapeHtml(e.message || "Erro no download.")}</span>`;
       } finally {
         setTimeout(() => { dlWatcher.textContent = old; dlWatcher.disabled = false; }, 3000);
       }
@@ -710,11 +710,11 @@
       dlUninstall.textContent = "Baixando…";
       try {
         await openExternal(WATCHER_UNINSTALL_URL);
-        if (fb) fb.innerHTML = `<span class="astral-good">📥 Download iniciado.</span> Abra Downloads e dê duplo-clique no <code>uninstall-watcher.bat</code>.`;
+        if (fb) fb.innerHTML = `<span class="astral-good">Download iniciado.</span> Abra Downloads e dê duplo-clique no <code>uninstall-watcher.bat</code>.`;
         toast("uninstall-watcher.bat baixando", 4000);
-        dlUninstall.textContent = "✓ Baixado";
+        dlUninstall.textContent = "Baixado";
       } catch (e) {
-        if (fb) fb.innerHTML = `<span class="astral-bad">❌ ${escapeHtml(e.message || "Erro no download.")}</span>`;
+        if (fb) fb.innerHTML = `<span class="astral-bad">${escapeHtml(e.message || "Erro no download.")}</span>`;
       } finally {
         setTimeout(() => { dlUninstall.textContent = old; dlUninstall.disabled = false; }, 3000);
       }
@@ -729,9 +729,9 @@
       // mas é silencioso quando falha).
       const auto = await tryAutoInstall();
       if (auto) {
-        if (fb) fb.innerHTML = `<span class="astral-good">✓ Instalado automático em <code>${escapeHtml(auto.path)}</code> com ${auto.modelsCount} modelos.</span> Abra conversa nova no OpenCode.`;
+        if (fb) fb.innerHTML = `<span class="astral-good">Instalado automático em <code>${escapeHtml(auto.path)}</code> com ${auto.modelsCount} modelos.</span> Abra conversa nova no OpenCode.`;
         toast(`AstralHub integrado · ${auto.modelsCount} modelos`, 5000);
-        dl.textContent = "✓ Instalado";
+        dl.textContent = "Instalado";
         await refreshState();
         updateFabStatus();
         setTimeout(() => { dl.textContent = old; dl.disabled = false; }, 2500);
@@ -739,11 +739,11 @@
       }
       try {
         await openExternal(INSTALLER_URL);
-        if (fb) fb.innerHTML = `<span class="astral-good">📥 Download iniciado.</span> Abra Downloads e dê duplo-clique no <code>install.bat</code>.`;
+        if (fb) fb.innerHTML = `<span class="astral-good">Download iniciado.</span> Abra Downloads e dê duplo-clique no <code>install.bat</code>.`;
         toast("install.bat baixando", 4000);
-        dl.textContent = "✓ Baixado";
+        dl.textContent = "Baixado";
       } catch (e) {
-        if (fb) fb.innerHTML = `<span class="astral-bad">❌ ${escapeHtml(e.message || "Erro no download.")}</span>`;
+        if (fb) fb.innerHTML = `<span class="astral-bad">${escapeHtml(e.message || "Erro no download.")}</span>`;
       } finally {
         setTimeout(() => { dl.textContent = old; dl.disabled = false; }, 3000);
       }
@@ -794,7 +794,7 @@
       return Array.from(seen.values());
     };
     return `
-      <section class="astral-card">
+      <div class="astral-card">
         <div class="astral-card-head">
           <h3>Catálogo do AstralHub</h3>
           <span class="astral-tag">${state.models.length} modelos · ${grouped.length} providers</span>
@@ -806,11 +806,11 @@
         <div class="astral-row">
           <button class="astral-btn" data-action="refresh-models">Recarregar</button>
         </div>
-      </section>
+      </div>
       ${grouped.map(([owner, items]) => {
         const deduped = dedupeGroup(items);
         return `
-        <section class="astral-card">
+        <div class="astral-card">
           <div class="astral-card-head">
             <h3>${escapeHtml(PROVIDER_LABEL[owner] || owner)}</h3>
             <span class="astral-tag astral-tag-ghost">${deduped.length}${deduped.length !== items.length ? ` <span class="astral-sub">(${items.length} com alias)</span>` : ""}</span>
@@ -825,7 +825,7 @@
               </div>
             `).join("")}
           </div>
-        </section>
+        </div>
       `;}).join("")}
     `;
   }
@@ -847,7 +847,7 @@
     const warpUp = warp.filter(w => w && w.enabled).length;
 
     return `
-      <section class="astral-card">
+      <div class="astral-card">
         <div class="astral-card-head">
           <h3>AstralHub</h3>
           ${h.version ? `<span class="astral-tag">v${escapeHtml(h.version)}</span>` : ""}
@@ -867,9 +867,9 @@
           ${statTile("Endpoint", `<code class="astral-mono">${ASTRAL_BASE}</code>`)}
           ${statTile("Config", h.configPath ? `<code class="astral-mono">${escapeHtml(String(h.configPath).split(/[\\/]/).pop() || "")}</code>` : "—")}
         </div>
-      </section>
+      </div>
 
-      <section class="astral-card">
+      <div class="astral-card">
         <div class="astral-card-head">
           <h3>OpenCode</h3>
           <span class="astral-tag astral-tag-ghost">via watcher</span>
@@ -883,7 +883,7 @@
         <div class="astral-row">
           <button class="astral-btn" data-action="refresh">Atualizar</button>
         </div>
-      </section>
+      </div>
     `;
   }
 
