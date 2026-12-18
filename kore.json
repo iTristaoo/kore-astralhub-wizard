@@ -1,9 +1,9 @@
 {
   "id": "kore-astralhub-wizard",
-  "name": "AstralHub Wizard",
-  "version": "1.0.0",
+  "name": "AstralHub Bridge",
+  "version": "1.1.0",
   "author": "iTristao",
-  "description": "Conecta o Kore ao AstralHub e agiliza a criação de contas nos 7 providers (OpenCode, TokenHarbor, NVIDIA NIM, SandBase, TokenRouter, Numes, CCode). Wizard que rotaciona a WARP do AstralHub antes de cada signup e valida+insere as keys automaticamente.",
+  "description": "Mostra todos os modelos do AstralHub dentro do Kore e gera a config pronta pra adicionar o AstralHub como provider no OpenCode. Os modelos passam a aparecer no seletor de modelos (Build > ...) junto com Kafox, Groq, etc.",
   "category": "utilities",
   "entry_js": "index.js",
   "entry_css": "style.css",
