@@ -1,19 +1,25 @@
-// AstralHub Bridge · plugin Kore que mostra os modelos do AstralHub e gera
-// a config pra adicionar o AstralHub como provider no OpenCode.
+// AstralHub Bridge · plugin Kore que adiciona o AstralHub como provider do
+// OpenCode em 1 clique: lê o config atual via opencode:///api/config, faz
+// merge do bloco "astralhub" (com todos os modelos do AstralHub ao vivo) e
+// escreve de volta via opencode:///api/experimental/fs/write.
 //
-// Falar com o AstralHub do browser é limitado por CORS:
-//   /live, /health, /v1/models → funcionam (passam pelo Kore que injeta Allow-Origin)
-//   /api/* (admin)             → bloqueados pelo próprio AstralHub (check de Origin)
-// Então o plugin usa SÓ o que funciona. Gerenciar contas/WARP: na UI/CLI do AstralHub.
+// O protocolo opencode:// é registrado pelo Kore como CORS-enabled e
+// authenticated (ver desktop-DzHXYLI2.js no app.asar). Esse é o mesmo canal
+// que a UI oficial do Kore usa pra falar com o OpenCode in-process.
+//
+// Falar com o AstralHub do browser é limitado a rotas sem check de Origin:
+//   /live, /health, /v1/models → funcionam
+//   /api/* (admin)             → bloqueados (não dá pra criar contas daqui)
 
 (() => {
   "use strict";
 
   const PLUGIN_ID = "kore-astralhub-wizard";
   const ASTRAL_BASE = "http://127.0.0.1:4319";
+  const OPENCODE_BASE = "opencode:///api";
   const POLL_INTERVAL = 20000;
+  const PROVIDER_ID = "astralhub";
 
-  // Nomes amigáveis dos providers do AstralHub (owned_by → label).
   const PROVIDER_LABEL = {
     nvidia: "NVIDIA NIM",
     opencode: "OpenCode",
@@ -25,21 +31,190 @@
   };
 
   const state = {
-    online: false,
-    health: null,
-    models: [],
+    online: false,           // AstralHub respondendo
+    health: null,            // /health do AstralHub
+    models: [],              // /v1/models do AstralHub
+    installed: false,        // provider astralhub já está no opencode.json
+    installedModelCount: 0,  // quantos modelos estão no opencode.json
+    configPath: null,        // path do opencode.json (vindo do OpenCode)
     pollTimer: null,
+    lastError: null,         // string com último erro de install/sync
   };
 
   let fabEl = null;
   let backdropEl = null;
   let bodyEl = null;
-  let activeTab = "status";
+  let activeTab = "install";
 
   const kore = window.Kore || {};
   const toast = (msg, ms) => (kore.toast ? kore.toast(msg, ms || 3500) : console.log("[astral]", msg));
 
-  // Abre URL externa pelo daemon do Kore (webbrowser.open; Electron bloqueia window.open).
+  // ========================================================================
+  // Clientes HTTP
+  // ========================================================================
+
+  // Fetch pro AstralHub (localhost:4319). NUNCA manda Content-Type em GET:
+  // o AstralHub dispararia preflight OPTIONS e retorna 403 em algumas rotas.
+  async function astralGet(path, timeout = 6000) {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), timeout);
+    try {
+      const res = await fetch(ASTRAL_BASE + path, { signal: ctrl.signal });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      return await res.json();
+    } finally {
+      clearTimeout(t);
+    }
+  }
+
+  // GET no OpenCode in-process via opencode:// (CORS-enabled no Kore).
+  async function ocGet(path, query = {}) {
+    const url = new URL(OPENCODE_BASE + path);
+    for (const [k, v] of Object.entries(query || {})) {
+      if (v != null) url.searchParams.set(k, String(v));
+    }
+    const res = await fetch(url.toString());
+    if (!res.ok) throw new Error(`opencode GET ${path} → HTTP ${res.status}`);
+    return await res.json();
+  }
+
+  // POST binário no OpenCode (usa octet-stream pra file.write).
+  async function ocWriteFile(absolutePath, contentText) {
+    const url = new URL(OPENCODE_BASE + "/experimental/fs/write");
+    // location[directory] = "/" + path absoluto permite escrever qualquer path.
+    url.searchParams.set("location[directory]", "/");
+    url.searchParams.set("path", absolutePath);
+    const res = await fetch(url.toString(), {
+      method: "POST",
+      headers: { "Content-Type": "application/octet-stream" },
+      body: new TextEncoder().encode(contentText),
+    });
+    if (!res.ok) {
+      const txt = await res.text().catch(() => "");
+      throw new Error(`opencode fs.write → HTTP ${res.status} ${txt.slice(0, 200)}`);
+    }
+    return true;
+  }
+
+  // ========================================================================
+  // Detecção de estado (AstralHub + opencode.json)
+  // ========================================================================
+
+  async function detectAstralHub() {
+    try {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 2500);
+      const res = await fetch(ASTRAL_BASE + "/live", { signal: ctrl.signal });
+      clearTimeout(t);
+      state.online = res.ok;
+    } catch {
+      state.online = false;
+    }
+    return state.online;
+  }
+
+  async function readOpenCodeConfig() {
+    // Retorna { path, info } do Document global, ou null se não deu pra ler.
+    try {
+      const entries = await ocGet("/config");
+      if (!Array.isArray(entries)) return null;
+      // Pegamos o último Document (mais alta precedência — é o global do usuário).
+      const docs = entries.filter((e) => e && e.type === "document" && e.path);
+      if (!docs.length) return null;
+      const doc = docs[docs.length - 1];
+      return { path: doc.path, info: (doc.info && typeof doc.info === "object") ? doc.info : {} };
+    } catch (e) {
+      return null;
+    }
+  }
+
+  async function refreshState() {
+    await detectAstralHub();
+    if (state.online) {
+      try { state.health = await astralGet("/health"); } catch { state.health = null; }
+      try {
+        const m = await astralGet("/v1/models");
+        state.models = Array.isArray(m && m.data) ? m.data : [];
+      } catch { state.models = []; }
+    } else {
+      state.health = null;
+      state.models = [];
+    }
+
+    // Lê opencode.json pra saber se astralhub já está instalado.
+    const cfg = await readOpenCodeConfig();
+    if (cfg) {
+      state.configPath = cfg.path;
+      const providers = (cfg.info && cfg.info.providers) || {};
+      const existing = providers[PROVIDER_ID];
+      state.installed = !!(existing && typeof existing === "object");
+      state.installedModelCount = state.installed && existing.models && typeof existing.models === "object"
+        ? Object.keys(existing.models).length
+        : 0;
+    } else {
+      state.configPath = null;
+      state.installed = false;
+      state.installedModelCount = 0;
+    }
+  }
+
+  // ========================================================================
+  // Build / install do provider
+  // ========================================================================
+
+  function buildProviderBlock() {
+    const models = {};
+    for (const m of state.models) {
+      if (!m || !m.id) continue;
+      const owner = m.owned_by || m.provider;
+      const name = m.name || m.id;
+      const label = owner && PROVIDER_LABEL[owner];
+      models[m.id] = label ? { name: `${name} (${label})` } : { name };
+    }
+    return {
+      name: "AstralHub (Kore)",
+      package: "@ai-sdk/openai-compatible",
+      settings: {
+        baseURL: `${ASTRAL_BASE}/v1`,
+        apiKey: "astral-local",
+      },
+      models,
+    };
+  }
+
+  async function installOrSync() {
+    state.lastError = null;
+    if (!state.online) throw new Error("AstralHub não está rodando em 127.0.0.1:4319.");
+    if (!state.models.length) throw new Error("AstralHub não tem modelos disponíveis. Adicione pelo menos uma conta.");
+
+    const cfg = await readOpenCodeConfig();
+    if (!cfg) throw new Error("Não consegui ler o opencode.json via opencode:///api/config.");
+
+    const newInfo = deepClone(cfg.info);
+    if (!newInfo.providers || typeof newInfo.providers !== "object") newInfo.providers = {};
+
+    const newBlock = buildProviderBlock();
+    const prev = newInfo.providers[PROVIDER_ID];
+    // Preserva apiKey customizada se o user tiver trocado.
+    if (prev && prev.settings && typeof prev.settings.apiKey === "string" && prev.settings.apiKey.trim()) {
+      newBlock.settings.apiKey = prev.settings.apiKey;
+    }
+    newInfo.providers[PROVIDER_ID] = newBlock;
+
+    const text = JSON.stringify(newInfo, null, 2) + "\n";
+    await ocWriteFile(cfg.path, text);
+    return { path: cfg.path, modelsCount: Object.keys(newBlock.models).length };
+  }
+
+  function deepClone(obj) {
+    try { return structuredClone(obj); } catch {}
+    return JSON.parse(JSON.stringify(obj));
+  }
+
+  // ========================================================================
+  // openExternal (Kore daemon abre no browser do SO)
+  // ========================================================================
+
   async function openExternal(url) {
     const base = (kore && kore.apiBase) || "http://127.0.0.1:41990";
     try {
@@ -56,91 +231,7 @@
   }
 
   // ========================================================================
-  // Cliente AstralHub — chama SÓ endpoints sem check de Origin.
-  // Importante: NÃO mandar Content-Type em GETs (dispara preflight CORS).
-  // ========================================================================
-
-  async function astralGet(path, timeout = 6000) {
-    const ctrl = new AbortController();
-    const t = setTimeout(() => ctrl.abort(), timeout);
-    try {
-      const res = await fetch(ASTRAL_BASE + path, { signal: ctrl.signal });
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      return await res.json();
-    } finally {
-      clearTimeout(t);
-    }
-  }
-
-  async function detect() {
-    try {
-      const ctrl = new AbortController();
-      const t = setTimeout(() => ctrl.abort(), 2500);
-      const res = await fetch(ASTRAL_BASE + "/live", { signal: ctrl.signal });
-      clearTimeout(t);
-      state.online = res.ok;
-    } catch {
-      state.online = false;
-    }
-    return state.online;
-  }
-
-  async function refreshState() {
-    await detect();
-    if (!state.online) {
-      state.health = null;
-      state.models = [];
-      return;
-    }
-    try { state.health = await astralGet("/health"); } catch { state.health = null; }
-    try {
-      const m = await astralGet("/v1/models");
-      state.models = Array.isArray(m && m.data) ? m.data : [];
-    } catch { state.models = []; }
-  }
-
-  function modelsByProvider() {
-    const buckets = new Map();
-    for (const m of state.models) {
-      const key = (m.owned_by || m.provider || "outros").toLowerCase();
-      if (!buckets.has(key)) buckets.set(key, []);
-      buckets.get(key).push(m);
-    }
-    return Array.from(buckets.entries()).sort((a, b) => a[0].localeCompare(b[0]));
-  }
-
-  // ========================================================================
-  // Snippet opencode.json — gerado dinâmico dos /v1/models atuais.
-  // ========================================================================
-
-  function buildOpencodeConfig() {
-    const models = {};
-    for (const m of state.models) {
-      const id = m.id;
-      if (!id) continue;
-      const name = m.name || m.id;
-      const owner = m.owned_by || m.provider;
-      models[id] = owner ? { name: `${name} (${PROVIDER_LABEL[owner] || owner})` } : { name };
-    }
-    return {
-      astralhub: {
-        name: "AstralHub (Kore)",
-        package: "@ai-sdk/openai-compatible",
-        settings: {
-          baseURL: "http://127.0.0.1:4319/v1",
-          apiKey: "astral-local",
-        },
-        models,
-      },
-    };
-  }
-
-  function configAsText() {
-    return JSON.stringify(buildOpencodeConfig(), null, 2);
-  }
-
-  // ========================================================================
-  // UI · botão flutuante
+  // UI · FAB
   // ========================================================================
 
   function mountFab() {
@@ -163,13 +254,16 @@
   function updateFabStatus() {
     if (!fabEl) return;
     fabEl.classList.toggle("astral-online", state.online);
+    fabEl.classList.toggle("astral-installed", state.online && state.installed);
     fabEl.title = state.online
-      ? `AstralHub online · ${state.models.length} modelos`
+      ? (state.installed
+          ? `AstralHub integrado · ${state.installedModelCount} modelos no OpenCode`
+          : `AstralHub online · ${state.models.length} modelos prontos pra instalar`)
       : "AstralHub offline";
   }
 
   // ========================================================================
-  // UI · modal
+  // Modal + abas
   // ========================================================================
 
   function openModal() {
@@ -182,13 +276,13 @@
     modal.id = "astral-modal";
     modal.innerHTML = `
       <div class="astral-header">
-        <div class="astral-title">AstralHub Bridge <span class="astral-badge">v1.1</span></div>
+        <div class="astral-title">AstralHub Bridge <span class="astral-badge">v1.2</span></div>
         <button class="astral-close" type="button" aria-label="Fechar">×</button>
       </div>
       <div class="astral-tabs">
-        <button class="astral-tab" data-tab="status">Status</button>
+        <button class="astral-tab" data-tab="install">Instalar</button>
         <button class="astral-tab" data-tab="models">Modelos</button>
-        <button class="astral-tab" data-tab="integrate">Integrar no OpenCode</button>
+        <button class="astral-tab" data-tab="status">Status</button>
       </div>
       <div class="astral-body" id="astral-body"></div>
     `;
@@ -215,82 +309,63 @@
     if (!bodyEl) return;
     const tabs = backdropEl.querySelectorAll(".astral-tab");
     for (const t of tabs) t.dataset.active = String(t.dataset.tab === activeTab);
-    if (!state.online) {
+    if (!state.online && activeTab !== "install") {
       bodyEl.innerHTML = renderOffline();
       bindOfflineActions();
       return;
     }
-    if (activeTab === "status")    { bodyEl.innerHTML = renderStatus();    bindStatusActions();    return; }
-    if (activeTab === "models")    { bodyEl.innerHTML = renderModels();    bindModelsActions();    return; }
-    if (activeTab === "integrate") { bodyEl.innerHTML = renderIntegrate(); bindIntegrateActions(); return; }
+    if (activeTab === "install") { bodyEl.innerHTML = renderInstall(); bindInstallActions(); return; }
+    if (activeTab === "models")  { bodyEl.innerHTML = renderModels();  bindModelsActions();  return; }
+    if (activeTab === "status")  { bodyEl.innerHTML = renderStatus();  bindStatusActions();  return; }
   }
 
-  // ---- Status ----
-  function renderStatus() {
-    const h = state.health || {};
-    const warp = h.warp && Array.isArray(h.warp.instances) ? h.warp.instances : [];
-    const bridgeUp = !!(h.bridge && h.bridge.up);
-    const accTotal = (h.accounts && h.accounts.total) || 0;
-    const accEnabled = (h.accounts && h.accounts.enabled) || 0;
-    const providers = Array.isArray(h.providers) ? h.providers : [];
-    const uptime = typeof h.uptimeMs === "number" ? Math.round(h.uptimeMs / 1000) : null;
-
+  // ---- Instalar (aba principal) ----
+  function renderInstall() {
+    if (!state.online) return renderOffline();
+    const needsSync = state.installed && state.installedModelCount !== state.models.length;
+    const primaryLabel = state.installed
+      ? (needsSync ? `🔄 Atualizar (${state.installedModelCount} → ${state.models.length} modelos)` : "✓ Instalado — sincronizar novamente")
+      : `🚀 Instalar automático (${state.models.length} modelos)`;
+    const statusLine = state.installed
+      ? (needsSync
+          ? `<span class="astral-good">✓ Instalado</span>, mas o AstralHub tem ${state.models.length} modelos agora (você tem ${state.installedModelCount}).`
+          : `<span class="astral-good">✓ Tudo em dia.</span> ${state.installedModelCount} modelos do AstralHub ativos no OpenCode.`)
+      : `AstralHub detectado com <strong>${state.models.length} modelos</strong>. Clique no botão abaixo pra adicionar como provider do OpenCode.`;
+    const err = state.lastError
+      ? `<div class="astral-card astral-err"><div class="astral-card-title">Último erro</div><div class="astral-hint">${escapeHtml(state.lastError)}</div></div>`
+      : "";
     return `
       <div class="astral-card">
-        <div class="astral-card-title">Visão geral</div>
-        <div class="astral-status-grid">
-          <div class="astral-stat">
-            <div class="astral-stat-label">AstralHub</div>
-            <div class="astral-stat-value astral-good">Online${h.version ? ` · v${escapeHtml(h.version)}` : ""}</div>
-          </div>
-          <div class="astral-stat">
-            <div class="astral-stat-label">Bridge (TLS)</div>
-            <div class="astral-stat-value ${bridgeUp ? "astral-good" : "astral-warn"}">${bridgeUp ? "Up" : "Down"}</div>
-          </div>
-          <div class="astral-stat">
-            <div class="astral-stat-label">WARP sandboxes</div>
-            <div class="astral-stat-value">${warp.filter(w => w && w.enabled).length}<span class="astral-sub"> / ${warp.length}</span></div>
-          </div>
-          <div class="astral-stat">
-            <div class="astral-stat-label">Contas</div>
-            <div class="astral-stat-value">${accEnabled}<span class="astral-sub"> / ${accTotal}</span></div>
-          </div>
-          <div class="astral-stat">
-            <div class="astral-stat-label">Providers configurados</div>
-            <div class="astral-stat-value">${providers.length}</div>
-          </div>
-          <div class="astral-stat">
-            <div class="astral-stat-label">Modelos disponíveis</div>
-            <div class="astral-stat-value">${state.models.length}</div>
-          </div>
-          ${uptime != null ? `
-          <div class="astral-stat">
-            <div class="astral-stat-label">Uptime</div>
-            <div class="astral-stat-value">${formatUptime(uptime)}</div>
-          </div>` : ""}
+        <div class="astral-card-title">Integração com o OpenCode</div>
+        <div class="astral-hint">${statusLine}</div>
+        <div class="astral-row" style="margin-top:14px">
+          <button class="astral-btn astral-btn-primary" data-action="install">${primaryLabel}</button>
+          <button class="astral-btn" data-action="refresh">Atualizar status</button>
         </div>
+        <div id="astral-install-feedback" class="astral-hint" style="margin-top:10px"></div>
       </div>
 
       <div class="astral-card">
-        <div class="astral-card-title">O que o plugin faz</div>
+        <div class="astral-card-title">Como funciona</div>
         <div class="astral-hint">
-          Mostra tudo o que o AstralHub oferece e gera a config pra <strong>adicionar o AstralHub
-          como provider no OpenCode</strong> — depois disso os modelos aparecem no seletor de
-          modelos (<em>Build > ...</em>) junto com Kafox, Groq, etc.
-        </div>
-        <div class="astral-row" style="margin-top:12px">
-          <button class="astral-btn astral-btn-primary" data-action="go-integrate">Ir pra integração ↗</button>
-          <button class="astral-btn" data-action="refresh">Atualizar</button>
+          O plugin lê o seu <code>opencode.json</code> via <code>opencode:///api/config</code>
+          (protocolo interno do Kore, já autenticado), adiciona um bloco
+          <strong>${PROVIDER_ID}</strong> apontando pra <code>${ASTRAL_BASE}/v1</code>, com todos
+          os ${state.models.length} modelos do AstralHub, e escreve de volta via
+          <code>/api/experimental/fs/write</code>.
+          <br/><br/>
+          Depois é só abrir uma conversa nova no OpenCode: <strong>AstralHub (Kore)</strong>
+          aparece no seletor de modelos (<em>Build > …</em>) junto com Kafox, Groq etc.
         </div>
       </div>
+
+      ${err}
 
       <div class="astral-card">
         <div class="astral-card-title">Gerenciar contas & WARP</div>
         <div class="astral-hint">
           Criar contas, rotacionar WARP e configurar combos é feito na UI/CLI do próprio
-          AstralHub. A API admin do AstralHub bloqueia chamadas cross-origin do Kore
-          (<code>403 cross-origin admin request rejected</code>), então o plugin não consegue
-          fazer isso daqui.
+          AstralHub — o <code>/api/*</code> admin dele rejeita cross-origin do Kore.
         </div>
         <div class="astral-row" style="margin-top:10px">
           <button class="astral-btn" data-action="open-astralhub">Abrir repo do AstralHub</button>
@@ -299,12 +374,34 @@
     `;
   }
 
-  function bindStatusActions() {
-    const goBtn = bodyEl.querySelector('[data-action="go-integrate"]');
-    if (goBtn) goBtn.onclick = () => { activeTab = "integrate"; render(); };
+  function bindInstallActions() {
+    const btn = bodyEl.querySelector('[data-action="install"]');
+    const fb = bodyEl.querySelector("#astral-install-feedback");
+    if (btn) btn.onclick = async () => {
+      btn.disabled = true;
+      const old = btn.textContent;
+      btn.textContent = "Instalando…";
+      if (fb) fb.textContent = "Lendo opencode.json e escrevendo com o AstralHub…";
+      try {
+        const res = await installOrSync();
+        if (fb) fb.innerHTML = `<span class="astral-good">✓ Instalado em <code>${escapeHtml(res.path)}</code> com ${res.modelsCount} modelos.</span><br/>Abra uma conversa nova no OpenCode pra ver os modelos no seletor.`;
+        toast(`AstralHub integrado · ${res.modelsCount} modelos ativos`, 5000);
+        await refreshState();
+        updateFabStatus();
+        // Não re-renderiza tudo pra não limpar o feedback.
+        setTimeout(() => render(), 1200);
+      } catch (e) {
+        state.lastError = e.message || String(e);
+        if (fb) fb.innerHTML = `<span class="astral-bad">❌ ${escapeHtml(state.lastError)}</span>`;
+        toast("Falhou: " + state.lastError.slice(0, 80), 5500);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = old;
+      }
+    };
     const refresh = bodyEl.querySelector('[data-action="refresh"]');
     if (refresh) refresh.onclick = async () => {
-      refresh.disabled = true; refresh.textContent = "Atualizando…";
+      refresh.disabled = true;
       await refreshState();
       updateFabStatus();
       render();
@@ -320,8 +417,8 @@
         <div class="astral-card">
           <div class="astral-card-title">Nenhum modelo disponível</div>
           <div class="astral-hint">
-            O AstralHub respondeu <code>/v1/models</code> vazio. Isso acontece quando nenhum
-            provider tem conta configurada. Adicione contas na UI/CLI do AstralHub e recarregue.
+            O AstralHub respondeu <code>/v1/models</code> vazio. Adicione contas na UI/CLI
+            do AstralHub pra ver modelos aqui.
           </div>
           <div class="astral-row" style="margin-top:10px">
             <button class="astral-btn" data-action="refresh-models">Recarregar</button>
@@ -334,11 +431,15 @@
       <div class="astral-card">
         <div class="astral-card-title">${state.models.length} modelos em ${grouped.length} providers</div>
         <div class="astral-hint">
-          Lista ao vivo de <code>/v1/models</code> do AstralHub. Depois de integrar no OpenCode
-          (aba ao lado), esses modelos aparecem no seletor.
+          Lista ao vivo de <code>/v1/models</code> do AstralHub.
+          ${state.installed
+            ? (state.installedModelCount === state.models.length
+                ? "Todos já instalados no OpenCode."
+                : `${state.installedModelCount}/${state.models.length} instalados — clique em Atualizar na aba Instalar.`)
+            : "Clique em <strong>Instalar</strong> na aba ao lado pra ativar no OpenCode."}
         </div>
         <div class="astral-row" style="margin-top:10px">
-          <button class="astral-btn" data-action="refresh-models">Atualizar</button>
+          <button class="astral-btn" data-action="refresh-models">Atualizar lista</button>
         </div>
       </div>
       ${grouped.map(([owner, items]) => `
@@ -366,109 +467,84 @@
     if (r) r.onclick = async () => { r.disabled = true; r.textContent = "…"; await refreshState(); render(); };
   }
 
-  // ---- Integrar no OpenCode ----
-  function renderIntegrate() {
-    const configText = configAsText();
-    const configEscaped = escapeHtml(configText);
+  // ---- Status ----
+  function renderStatus() {
+    const h = state.health || {};
+    const warp = h.warp && Array.isArray(h.warp.instances) ? h.warp.instances : [];
+    const bridgeUp = !!(h.bridge && h.bridge.up);
+    const accTotal = (h.accounts && h.accounts.total) || 0;
+    const accEnabled = (h.accounts && h.accounts.enabled) || 0;
+    const providers = Array.isArray(h.providers) ? h.providers : [];
+    const uptime = typeof h.uptimeMs === "number" ? Math.round(h.uptimeMs / 1000) : null;
+
     return `
       <div class="astral-card">
-        <div class="astral-card-title">Como funciona</div>
-        <div class="astral-hint">
-          O OpenCode carrega providers do arquivo <code>opencode.json</code>. Vou gerar um
-          bloco <strong>astralhub</strong> com todos os ${state.models.length} modelos de hoje
-          e você cola dentro da seção <code>"providers"</code>. Depois é só abrir uma conversa
-          nova e selecionar o modelo.
+        <div class="astral-card-title">AstralHub</div>
+        <div class="astral-status-grid">
+          <div class="astral-stat">
+            <div class="astral-stat-label">Conexão</div>
+            <div class="astral-stat-value astral-good">Online${h.version ? ` · v${escapeHtml(h.version)}` : ""}</div>
+          </div>
+          <div class="astral-stat">
+            <div class="astral-stat-label">Bridge TLS</div>
+            <div class="astral-stat-value ${bridgeUp ? "astral-good" : "astral-warn"}">${bridgeUp ? "Up" : "Down"}</div>
+          </div>
+          <div class="astral-stat">
+            <div class="astral-stat-label">WARP sandboxes</div>
+            <div class="astral-stat-value">${warp.filter(w => w && w.enabled).length}<span class="astral-sub"> / ${warp.length}</span></div>
+          </div>
+          <div class="astral-stat">
+            <div class="astral-stat-label">Contas</div>
+            <div class="astral-stat-value">${accEnabled}<span class="astral-sub"> / ${accTotal}</span></div>
+          </div>
+          <div class="astral-stat">
+            <div class="astral-stat-label">Providers</div>
+            <div class="astral-stat-value">${providers.length}</div>
+          </div>
+          <div class="astral-stat">
+            <div class="astral-stat-label">Modelos</div>
+            <div class="astral-stat-value">${state.models.length}</div>
+          </div>
+          ${uptime != null ? `
+          <div class="astral-stat">
+            <div class="astral-stat-label">Uptime</div>
+            <div class="astral-stat-value">${formatUptime(uptime)}</div>
+          </div>` : ""}
         </div>
       </div>
 
       <div class="astral-card">
-        <div class="astral-card-title">Passo 1 · Copiar a config</div>
-        <div class="astral-hint">Snippet pronto, com todos os ${state.models.length} modelos agrupados por provider:</div>
-        <pre class="astral-code" id="astral-config"><code>${configEscaped}</code></pre>
-        <div class="astral-row" style="margin-top:8px">
-          <button class="astral-btn astral-btn-primary" data-action="copy-config">📋 Copiar config</button>
-          <button class="astral-btn" data-action="refresh-config">Recarregar modelos</button>
+        <div class="astral-card-title">OpenCode</div>
+        <div class="astral-status-grid">
+          <div class="astral-stat">
+            <div class="astral-stat-label">Provider astralhub</div>
+            <div class="astral-stat-value ${state.installed ? "astral-good" : "astral-warn"}">${state.installed ? "Instalado" : "Não instalado"}</div>
+          </div>
+          <div class="astral-stat">
+            <div class="astral-stat-label">Modelos no opencode.json</div>
+            <div class="astral-stat-value">${state.installedModelCount}<span class="astral-sub"> / ${state.models.length}</span></div>
+          </div>
+          <div class="astral-stat" style="grid-column: 1 / -1">
+            <div class="astral-stat-label">Config path</div>
+            <div class="astral-stat-value" style="font-size:12px; font-weight:400">${state.configPath ? `<code>${escapeHtml(state.configPath)}</code>` : "(não encontrado)"}</div>
+          </div>
         </div>
       </div>
 
-      <div class="astral-card">
-        <div class="astral-card-title">Passo 2 · Abrir o opencode.json</div>
-        <div class="astral-hint">
-          Fica em <code>~/.config/opencode/opencode.json</code>. Clique abaixo pra abrir a
-          pasta no seu gerenciador de arquivos.
-        </div>
-        <div class="astral-row" style="margin-top:8px">
-          <button class="astral-btn" data-action="open-config-dir">📁 Abrir pasta do opencode.json</button>
-        </div>
-      </div>
-
-      <div class="astral-card">
-        <div class="astral-card-title">Passo 3 · Colar dentro de "providers"</div>
-        <div class="astral-hint">
-          Abra o <code>opencode.json</code> num editor. Se já tiver outros providers (tipo
-          <em>kafox</em>, <em>xingchi</em>…), adicione uma vírgula depois do último e cole o
-          bloco <strong>astralhub</strong>. Se o arquivo for novo, use este modelo:
-        </div>
-        <pre class="astral-code"><code>${escapeHtml('{\n  "providers": {\n    ' + configText.split('\n').slice(1, -1).join('\n    ') + '\n  }\n}')}</code></pre>
-      </div>
-
-      <div class="astral-card">
-        <div class="astral-card-title">Passo 4 · Reabrir conversa no OpenCode</div>
-        <div class="astral-hint">
-          Abra uma conversa nova (ou troque de sessão) e clique no seletor de modelo (<em>Build > …</em>).
-          Vai aparecer o grupo <strong>AstralHub (Kore)</strong> com os modelos.
-          <br/><br/>
-          <strong>Dica:</strong> se o AstralHub ganhar/perder modelos (ex: você adicionar conta nova),
-          volte aqui, clique <em>Recarregar modelos</em> e cole o snippet atualizado por cima
-          do antigo.
-        </div>
+      <div class="astral-row">
+        <button class="astral-btn" data-action="refresh">Atualizar</button>
       </div>
     `;
   }
 
-  function bindIntegrateActions() {
-    const copy = bodyEl.querySelector('[data-action="copy-config"]');
-    if (copy) copy.onclick = async () => {
-      try {
-        await navigator.clipboard.writeText(configAsText());
-        toast("Config copiada — cole dentro de \"providers\" no opencode.json", 5000);
-      } catch (e) {
-        // fallback: seleciona o <pre> pro user copiar manual
-        const pre = bodyEl.querySelector("#astral-config");
-        if (pre) {
-          const range = document.createRange();
-          range.selectNodeContents(pre);
-          const sel = window.getSelection();
-          sel.removeAllRanges();
-          sel.addRange(range);
-        }
-        toast("Não deu pra copiar automático — texto selecionado, use Ctrl+C", 5000);
-      }
-    };
-    const refresh = bodyEl.querySelector('[data-action="refresh-config"]');
+  function bindStatusActions() {
+    const refresh = bodyEl.querySelector('[data-action="refresh"]');
     if (refresh) refresh.onclick = async () => {
-      refresh.disabled = true; refresh.textContent = "Atualizando…";
-      await refreshState(); updateFabStatus(); render();
+      refresh.disabled = true;
+      await refreshState();
+      updateFabStatus();
+      render();
     };
-    const openDir = bodyEl.querySelector('[data-action="open-config-dir"]');
-    if (openDir) openDir.onclick = async () => {
-      const paths = [
-        "file:///" + (navigator.userAgent.includes("Windows")
-          ? "C:/Users/" + (await guessUser()) + "/.config/opencode/"
-          : "~/.config/opencode/"),
-      ];
-      for (const p of paths) {
-        try { await openExternal(p); return; } catch {}
-      }
-      toast("Abra manualmente: ~/.config/opencode/opencode.json", 5500);
-    };
-  }
-
-  async function guessUser() {
-    // Best-effort: pega o nome do user do Kore apiBase não tem isso.
-    // Usa env.USERNAME via um truque: abre uma pasta home.
-    // Como não dá pra ler env no plugin, retorna placeholder.
-    return "SEU_USUARIO";
   }
 
   // ---- Offline ----
@@ -484,9 +560,6 @@
           <button class="astral-btn astral-btn-primary" data-action="retry">Tentar de novo</button>
           <button class="astral-btn" data-action="download">Baixar AstralHub</button>
         </div>
-        <p class="astral-hint" style="margin-top:14px; text-align:center">
-          Em caso de dúvida: <a href="#" data-action="open-repo-astral">github.com/saimuelbr/astralhub</a>
-        </p>
       </div>
     `;
   }
@@ -499,13 +572,21 @@
     };
     const dl = bodyEl.querySelector('[data-action="download"]');
     if (dl) dl.onclick = () => openExternal("https://github.com/saimuelbr/astralhub/releases");
-    const repo = bodyEl.querySelector('[data-action="open-repo-astral"]');
-    if (repo) repo.onclick = (e) => { e.preventDefault(); openExternal("https://github.com/saimuelbr/astralhub"); };
   }
 
   // ========================================================================
   // helpers
   // ========================================================================
+
+  function modelsByProvider() {
+    const buckets = new Map();
+    for (const m of state.models) {
+      const key = (m.owned_by || m.provider || "outros").toLowerCase();
+      if (!buckets.has(key)) buckets.set(key, []);
+      buckets.get(key).push(m);
+    }
+    return Array.from(buckets.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+  }
 
   function escapeHtml(s) {
     return String(s == null ? "" : s)

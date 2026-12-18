@@ -28,6 +28,10 @@
   box-shadow: 0 0 0 3px rgba(255, 90, 90, 0.25);
 }
 #astral-fab.astral-online .astral-dot {
+  background: #fbbf24;
+  box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.25);
+}
+#astral-fab.astral-installed .astral-dot {
   background: #4ade80;
   box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.25);
 }
@@ -159,6 +163,13 @@
 .astral-stat-value.astral-good { color: #4ade80; }
 .astral-stat-value.astral-warn { color: #fbbf24; }
 .astral-stat-value.astral-bad { color: #ff5a5a; }
+.astral-good { color: #4ade80; }
+.astral-warn { color: #fbbf24; }
+.astral-bad  { color: #ff5a5a; }
+.astral-card.astral-err {
+  border-color: rgba(255, 90, 90, 0.35);
+  background: rgba(255, 90, 90, 0.05);
+}
 .astral-sub { font-weight: 400; opacity: 0.5; font-size: 13px; }
 
 .astral-hint {
