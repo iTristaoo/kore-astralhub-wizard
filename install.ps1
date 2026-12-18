@@ -53,10 +53,24 @@ $labels = @{
     'ccode'       = 'CCode'
 }
 
+# Deduplica por 'name' (o AstralHub expoe cada modelo 2x: id curto 'big-pickle'
+# e id com prefixo 'opencode/big-pickle' - ambos mesmo name). Mantem o de id mais curto.
+$seenName = @{}
+$deduped = @()
+$byLen = $models | Sort-Object { ($_.id -as [string]).Length }
+foreach ($m in $byLen) {
+    if (-not $m.id) { continue }
+    $nameKey = if ($m.name) { [string]$m.name } else { [string]$m.id }
+    if ($seenName.ContainsKey($nameKey)) { continue }
+    $seenName[$nameKey] = $true
+    $deduped += $m
+}
+$removed = $models.Count - $deduped.Count
+if ($removed -gt 0) { Write-Host ("      Removidos {0} modelos duplicados (mesmo name)." -f $removed) -ForegroundColor DarkYellow }
+
 # Monta o mapa de models no formato que o opencode.json espera
 $modelsHash = [ordered]@{}
-foreach ($m in $models) {
-    if (-not $m.id) { continue }
+foreach ($m in $deduped) {
     $baseName = if ($m.name) { $m.name } else { $m.id }
     $owner = if ($m.owned_by) { $m.owned_by } else { $m.provider }
     $label = $null
@@ -149,7 +163,7 @@ Write-Host '      OK - gravado (atomic rename, UTF-8 sem BOM).' -ForegroundColor
 
 Write-Host ''
 Write-Host '===============================================' -ForegroundColor Cyan
-Write-Host ("  Instalado! {0} modelos ativos." -f $models.Count) -ForegroundColor Green
+Write-Host ("  Instalado! {0} modelos unicos ativos." -f $modelsHash.Count) -ForegroundColor Green
 Write-Host '===============================================' -ForegroundColor Cyan
 Write-Host ''
 Write-Host 'Proximo passo:' -ForegroundColor Yellow

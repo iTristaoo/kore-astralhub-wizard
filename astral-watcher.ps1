@@ -85,9 +85,21 @@ function Update-OpencodeConfig($modelsRaw) {
             return $false
         }
 
-        $modelsHash = [ordered]@{}
-        foreach ($m in $models) {
+        # Deduplica por 'name' (AstralHub expoe cada modelo 2x: id curto + id prefixado).
+        # Mantem o de id mais curto (mais limpo no seletor do OpenCode).
+        $seenName = @{}
+        $deduped = @()
+        $byLen = $models | Sort-Object { ($_.id -as [string]).Length }
+        foreach ($m in $byLen) {
             if (-not $m.id) { continue }
+            $nameKey = if ($m.name) { [string]$m.name } else { [string]$m.id }
+            if ($seenName.ContainsKey($nameKey)) { continue }
+            $seenName[$nameKey] = $true
+            $deduped += $m
+        }
+
+        $modelsHash = [ordered]@{}
+        foreach ($m in $deduped) {
             $baseName = if ($m.name) { $m.name } else { $m.id }
             $owner = if ($m.owned_by) { $m.owned_by } else { $m.provider }
             $label = $null
@@ -137,7 +149,7 @@ function Update-OpencodeConfig($modelsRaw) {
         $utf8NoBom = New-Object System.Text.UTF8Encoding $false
         [System.IO.File]::WriteAllText($tmp, $jsonOut, $utf8NoBom)
         Move-Item -Path $tmp -Destination $cfgPath -Force
-        Write-Log ("sync: {0} modelos gravados" -f $models.Count)
+        Write-Log ("sync: {0} modelos gravados ({1} raw, {2} apos dedup)" -f $modelsHash.Count, $models.Count, $deduped.Count)
         return $true
     } catch {
         Write-Log "erro no sync: $_"
