@@ -1,70 +1,84 @@
-# AstralHub Wizard · Plugin Kore
+# AstralHub Bridge
 
-Conecta o **Kore** ao **AstralHub** e agiliza a criação de contas nos 7 providers upstream (OpenCode, TokenHarbor, NVIDIA NIM, SandBase, TokenRouter, Numes, CCode).
+Plugin do Kore que mostra todos os modelos do [AstralHub](https://github.com/saimuelbr/astralhub) dentro do Kore e gera a config pronta pra adicionar o AstralHub como provider no OpenCode.
 
-## O que ele faz
+Depois de integrar, os modelos do AstralHub (NVIDIA Nemotron, Kimi K3.1, DeepSeek V4.1, etc.) aparecem no seletor de modelos do OpenCode (**Build > …**) junto com os outros providers que você já tem configurados (Kafox, Groq, etc.).
 
-- **Detecta automaticamente** o AstralHub rodando em `127.0.0.1:4319`
-- **Dashboard de status** · providers configurados, contas ativas, sandboxes WARP, modelos no catálogo
-- **Signup Wizard** passo-a-passo pra cada provider:
-  1. Rotaciona as sandboxes WARP do AstralHub antes do signup (IP novo pra cada conta)
-  2. Abre a página de signup do provider em nova aba
-  3. Você faz o cadastro (captcha + email confirm) e copia a API key
-  4. O plugin valida a key via `POST /api/accounts/{id}/test` e insere no AstralHub
-- **Rotação automática diária** opcional
-- **Criar combo round-robin** com todos os providers configurados em 1 clique
+## O que o plugin faz
 
-## Requisitos
+- 🟢 **Detecta** se o AstralHub está rodando em `127.0.0.1:4319`
+- 📊 **Status**: bridge TLS, WARP sandboxes ativos, contas configuradas, versão
+- 📚 **Lista todos os modelos** de todos os providers do AstralHub (ao vivo, via `/v1/models`)
+- ⚙️ **Gera o snippet JSON** pro `opencode.json` com todos os modelos agrupados por provider
+- 📋 Botão pra copiar a config e abrir a pasta do `opencode.json`
 
-- **Kore** 1.0.18 ou superior
-- **AstralHub** rodando localmente — baixe em [github.com/saimuelbr/astralhub](https://github.com/saimuelbr/astralhub/releases)
+## O que o plugin NÃO faz (e por quê)
+
+- ❌ **Criar contas em providers** (OpenCode, TokenHarbor, NVIDIA, etc.) — faça na UI/CLI do próprio AstralHub
+- ❌ **Rotacionar WARPs** ou editar combos — idem, no AstralHub
+- ❌ **Gerenciar configurações do AstralHub** — idem
+
+**Motivo**: a API admin do AstralHub (`/api/*`) bloqueia qualquer request cross-origin com `403 cross-origin admin request rejected`. O Kore já injeta `Access-Control-Allow-Origin` em todas as respostas de `127.0.0.1`, mas o AstralHub decide no próprio handler — só aceita Origin `http://localhost` ou `http://127.0.0.1`. Como o plugin roda com Origin `https://opencode.ai` (UI do OpenCode no Electron do Kore), o AstralHub recusa.
+
+As rotas que **funcionam** sem check de Origin:
+- `GET /live` — healthcheck
+- `GET /health` — status detalhado
+- `GET /v1/models` — lista de modelos (OpenAI-compatible)
+- `POST /v1/chat/completions` — inference (usado pelo OpenCode depois da integração)
 
 ## Como instalar
 
-### Opção 1 · Direto do Kore (quando o plugin estiver no registry)
+**No Kore** → `Plugins (Vercel)` → busque por `AstralHub Bridge` → `Instalar`.
 
-1. Abra o Kore → aba **Plugins**
-2. Clique em **Instalar** no card "AstralHub Wizard"
+Ou cole a URL do repositório em `Plugins (Vercel) > Instalar do GitHub`.
 
-### Opção 2 · Manual via URL do GitHub
+## Como integrar com o OpenCode
 
-1. Abra o Kore → aba **Plugins** → **Instalar do GitHub**
-2. Cole: `https://github.com/SEU_USUARIO/kore-astralhub-wizard`
-3. Clique em **Instalar**
+1. Abra o AstralHub (certifique-se que está em `127.0.0.1:4319`)
+2. Abra o modal do plugin no Kore (botão flutuante **AstralHub** no canto inferior direito)
+3. Aba **Integrar no OpenCode**
+4. Clique em **📋 Copiar config**
+5. Clique em **📁 Abrir pasta do opencode.json** (ou abra manualmente `~/.config/opencode/opencode.json`)
+6. Dentro de `"providers": { … }`, cole o bloco `astralhub` (adicionando vírgula depois do último provider existente, se houver)
+7. Salve e abra uma conversa nova no OpenCode — os modelos aparecem no seletor como **AstralHub (Kore)**
 
-## Como usar
+Exemplo de `opencode.json` resultante:
 
-Depois de instalar, um botão **AstralHub** flutuante aparece no canto inferior direito do Kore.
+```json
+{
+  "providers": {
+    "kafox": { "…": "…" },
+    "astralhub": {
+      "name": "AstralHub (Kore)",
+      "package": "@ai-sdk/openai-compatible",
+      "settings": {
+        "baseURL": "http://127.0.0.1:4319/v1",
+        "apiKey": "astral-local"
+      },
+      "models": {
+        "thinkingmachines/inkling-2-small": { "name": "Inkling 2 Small (NVIDIA NIM)" },
+        "moonshotai/kimi-k3.1-pro":          { "name": "Kimi K3.1 Pro (NVIDIA NIM)" }
+      }
+    }
+  }
+}
+```
 
-- Bolinha **verde** = AstralHub online
-- Bolinha **vermelha** = AstralHub não detectado (abra o AstralHub)
+### Quando o AstralHub ganhar novos modelos
 
-Clique no botão pra abrir o modal com 3 abas:
-
-| Aba | Pra quê |
-|---|---|
-| **Status** | Ver quantas contas tem por provider, estado das WARP sandboxes, botão de rotação manual |
-| **Signup Wizard** | Adicionar contas novas num fluxo guiado |
-| **Configuração** | Criar combo padrão, ativar rotação diária |
+Volte na aba **Integrar no OpenCode**, clique **Recarregar modelos**, copie o snippet atualizado e substitua o bloco antigo no `opencode.json`.
 
 ## Permissões usadas
 
-- `ui.inject` — injeta botão e modal na UI do Kore
-- `ui.network` — fetch pra `http://127.0.0.1:4319` (Admin API do AstralHub)
-- `storage.read` — lê prefs do plugin (toggle de rotação diária)
-
-## Como publicar (se você forkar)
-
-1. Fork deste repo no seu GitHub
-2. Edite `kore.json` — troque `author` e `repo` pelos seus
-3. Acesse [kore-plugins.vercel.app/?publish=1](https://kore-plugins.vercel.app/?publish=1)
-4. Entre com Discord → **Publicar plugin** → cole a URL do seu repo
-
-## Licença
-
-MIT. Partes referentes à Admin API do AstralHub seguem a licença do projeto upstream ([PolyForm Noncommercial 1.0.0](https://github.com/saimuelbr/astralhub/blob/main/LICENSE)) — este plugin apenas consome a API, não redistribui código.
+- `ui.inject` — injeta o botão flutuante e o modal
+- `ui.network` — fala com o AstralHub em `127.0.0.1:4319` e com o Kore daemon pra abrir URLs/pastas
+- `storage.read` — lê preferências locais (prefixo `kore.pl.kore-astralhub-wizard.*`)
 
 ## Créditos
 
-- [Kore](https://github.com/RyanNXZ9/Kore) by RyanNXZ9
-- [AstralHub](https://github.com/saimuelbr/astralhub) by saimuelbr
+- [Kore / OpenNexus](https://github.com/RyanNXZ9/Kore) — RyanNXZ9
+- [AstralHub](https://github.com/saimuelbr/astralhub) — saimuelbr
+
+## Licença
+
+MIT. Veja `LICENSE`.
