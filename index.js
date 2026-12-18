@@ -286,7 +286,7 @@
     modal.id = "astral-modal";
     modal.innerHTML = `
       <div class="astral-header">
-        <div class="astral-title">AstralHub Bridge <span class="astral-badge">v1.4</span></div>
+        <div class="astral-title">AstralHub Bridge <span class="astral-badge">v1.5</span></div>
         <button class="astral-close" type="button" aria-label="Fechar">×</button>
       </div>
       <div class="astral-tabs">
@@ -549,7 +549,11 @@
   }
 
   const INSTALLER_URL = "https://github.com/iTristaoo/kore-astralhub-wizard/raw/main/install.bat";
+  const WATCHER_INSTALLER_URL = "https://github.com/iTristaoo/kore-astralhub-wizard/raw/main/install-watcher.bat";
+  const WATCHER_PS1_URL = "https://github.com/iTristaoo/kore-astralhub-wizard/raw/main/astral-watcher.ps1";
+  const WATCHER_UNINSTALL_URL = "https://github.com/iTristaoo/kore-astralhub-wizard/raw/main/uninstall-watcher.bat";
   const INSTALLER_SOURCE_URL = "https://github.com/iTristaoo/kore-astralhub-wizard/blob/main/install.ps1";
+  const WATCHER_SOURCE_URL = "https://github.com/iTristaoo/kore-astralhub-wizard/blob/main/astral-watcher.ps1";
 
   // ---- Instalar (aba principal) ----
   function renderInstall() {
@@ -559,53 +563,52 @@
         <div class="astral-card-title">Integração com o OpenCode</div>
         <div class="astral-hint">
           AstralHub detectado com <strong>${state.models.length} modelos</strong>.
-          Clica no botão abaixo pra baixar o instalador. Ele mescla o
-          <code>astralhub</code> no teu <code>opencode.json</code> preservando tudo que já tá lá
-          (Kafox, XingChi, etc) — e daí os modelos aparecem no seletor (<em>Build > …</em>) na próxima conversa.
-        </div>
-        <div class="astral-row" style="margin-top:14px">
-          <button class="astral-btn astral-btn-primary" data-action="download-installer">🚀 Baixar instalador (install.bat)</button>
-          <button class="astral-btn" data-action="refresh">Atualizar</button>
+          Tem 2 opções: instalar o <strong>auto-sync</strong> (recomendado — fica em background e atualiza
+          sozinho toda vez que você conectar/desconectar conta no AstralHub) ou só o <strong>instalador
+          de 1 vez</strong>.
         </div>
         <div id="astral-install-feedback" class="astral-hint" style="margin-top:10px"></div>
       </div>
 
       <div class="astral-card">
-        <div class="astral-card-title">Passos</div>
-        <ol class="astral-guide-ol">
-          <li>Clica em <strong>🚀 Baixar instalador</strong> — browser baixa <code>install.bat</code> pra pasta Downloads</li>
-          <li>Abre a pasta Downloads e dá <strong>duplo-clique</strong> no <code>install.bat</code>
-            <br/><em class="astral-muted">(se o Windows avisar "Windows protegeu seu PC" por ser arquivo baixado, clica em "Mais informações" → "Executar mesmo assim" — é PowerShell local sem rede)</em>
-          </li>
-          <li>Terminal preto abre, instala em 2 segundos, pede "Pressione qualquer tecla", fecha</li>
-          <li>Abre conversa nova no OpenCode — grupo <strong>AstralHub (Kore)</strong> aparece no seletor com ${state.models.length} modelos</li>
-        </ol>
-      </div>
-
-      <div class="astral-card">
-        <div class="astral-card-title">O que o instalador faz</div>
+        <div class="astral-card-title">🔁 Auto-sync (recomendado)</div>
         <div class="astral-hint">
-          <ul class="astral-guide-ul" style="margin-top:0">
-            <li>Verifica que o AstralHub tá rodando em <code>127.0.0.1:4319</code></li>
-            <li>Baixa <code>/v1/models</code> do AstralHub local (pega a lista ao vivo)</li>
-            <li>Lê o <code>opencode.json</code> atual (<code>~/.config/opencode/opencode.json</code>)</li>
-            <li>Mescla o bloco <code>astralhub</code> preservando os outros providers que você já tem</li>
-            <li>Preserva tua <code>apiKey</code> custom do astralhub se tiver trocado antes</li>
-            <li>Grava com atomic rename (sem corromper arquivo mesmo se bugar no meio)</li>
-          </ul>
-          <br/>
-          É <strong>PowerShell local</strong>, sem compilação, sem .exe pra Windows SmartScreen reclamar.
-          Dá pra abrir no notepad e ler cada linha —
-          <a href="#" data-action="view-source">ver código fonte no GitHub</a>.
+          Instala 1 vez e <strong>pra sempre</strong> é automático. Um processo em background verifica
+          o AstralHub a cada 20 segundos e atualiza o <code>opencode.json</code> assim que detectar
+          mudança de modelos. Conectou conta nova? 20 segundos depois os modelos já tão lá.
         </div>
+        <div class="astral-row" style="margin-top:12px">
+          <button class="astral-btn astral-btn-primary" data-action="download-watcher">🔁 Baixar auto-sync</button>
+          <button class="astral-btn astral-btn-small" data-action="download-watcher-uninstall">Desinstalar auto-sync</button>
+        </div>
+        <details class="astral-guide-provider" style="margin-top:10px">
+          <summary><strong>Como funciona por dentro</strong></summary>
+          <div class="astral-guide-provider-body">
+            <ul class="astral-guide-ul" style="margin-top:0">
+              <li>Copia <code>astral-watcher.ps1</code> pra <code>%LOCALAPPDATA%\\AstralHubWatcher\\</code></li>
+              <li>Cria atalho em <code>shell:startup</code> que roda o watcher escondido no boot do Windows</li>
+              <li>Inicia o watcher agora mesmo — sem reboot</li>
+              <li>Watcher usa mutex Global pra garantir uma instância só</li>
+              <li>Log em <code>~/.config/opencode/astral-watcher.log</code> (rotaciona em 500 linhas)</li>
+              <li>Cada 20s: <code>GET /v1/models</code>, hash MD5 — se mudou, mescla + grava com atomic rename</li>
+              <li>AstralHub offline? Ignora silencioso, nenhum log, nenhum erro</li>
+            </ul>
+            <div class="astral-row" style="margin-top:8px">
+              <button class="astral-btn astral-btn-small" data-action="view-watcher-source">Ver código fonte</button>
+            </div>
+          </div>
+        </details>
       </div>
 
       <div class="astral-card">
-        <div class="astral-card-title">Atualizar quando AstralHub ganhar modelos novos</div>
+        <div class="astral-card-title">⚡ Instalador de 1 vez</div>
         <div class="astral-hint">
-          Mesma coisa: baixa o <code>install.bat</code> de novo (ou executa o que você já baixou — pode salvar no desktop).
-          O instalador é <strong>idempotente</strong>: substitui o bloco <code>astralhub</code> com a lista atualizada
-          e mantém os outros providers intactos.
+          Alternativa "manual": baixa o <code>install.bat</code>, você executa toda vez que quiser
+          atualizar. Mesma lógica, só que sem o watcher em background.
+        </div>
+        <div class="astral-row" style="margin-top:12px">
+          <button class="astral-btn" data-action="download-installer">⚡ Baixar instalador 1-vez</button>
+          <a href="#" data-action="view-source" class="astral-link-right">ver código fonte</a>
         </div>
       </div>
 
@@ -617,6 +620,7 @@
         </div>
         <div class="astral-row" style="margin-top:10px">
           <button class="astral-btn" data-action="open-astralhub">Abrir repo do AstralHub</button>
+          <button class="astral-btn" data-action="refresh">Atualizar status</button>
         </div>
       </div>
     `;
@@ -624,6 +628,45 @@
 
   function bindInstallActions() {
     const fb = bodyEl.querySelector("#astral-install-feedback");
+
+    // Pra o watcher precisa baixar 2 arquivos (install-watcher.bat + astral-watcher.ps1 ficam na mesma pasta).
+    // O install-watcher.bat procura astral-watcher.ps1 do lado dele (%~dp0), então a ordem importa.
+    const dlWatcher = bodyEl.querySelector('[data-action="download-watcher"]');
+    if (dlWatcher) dlWatcher.onclick = async () => {
+      dlWatcher.disabled = true;
+      const old = dlWatcher.textContent;
+      dlWatcher.textContent = "Baixando…";
+      try {
+        // Baixa o .ps1 primeiro (fica na pasta Downloads), depois o .bat.
+        await openExternal(WATCHER_PS1_URL);
+        await new Promise(r => setTimeout(r, 400));
+        await openExternal(WATCHER_INSTALLER_URL);
+        if (fb) fb.innerHTML = `<span class="astral-good">📥 2 arquivos baixados.</span> Abra a pasta Downloads, confirme que <code>astral-watcher.ps1</code> e <code>install-watcher.bat</code> estão juntos, e dê duplo-clique no <code>install-watcher.bat</code>.`;
+        toast("2 arquivos baixados — rode o install-watcher.bat", 6000);
+        dlWatcher.textContent = "✓ Baixado";
+      } catch (e) {
+        if (fb) fb.innerHTML = `<span class="astral-bad">❌ ${escapeHtml(e.message || "Erro no download.")}</span>`;
+      } finally {
+        setTimeout(() => { dlWatcher.textContent = old; dlWatcher.disabled = false; }, 3000);
+      }
+    };
+
+    const dlUninstall = bodyEl.querySelector('[data-action="download-watcher-uninstall"]');
+    if (dlUninstall) dlUninstall.onclick = async () => {
+      dlUninstall.disabled = true;
+      const old = dlUninstall.textContent;
+      dlUninstall.textContent = "Baixando…";
+      try {
+        await openExternal(WATCHER_UNINSTALL_URL);
+        if (fb) fb.innerHTML = `<span class="astral-good">📥 Download iniciado.</span> Abra Downloads e dê duplo-clique no <code>uninstall-watcher.bat</code>.`;
+        toast("uninstall-watcher.bat baixando", 4000);
+        dlUninstall.textContent = "✓ Baixado";
+      } catch (e) {
+        if (fb) fb.innerHTML = `<span class="astral-bad">❌ ${escapeHtml(e.message || "Erro no download.")}</span>`;
+      } finally {
+        setTimeout(() => { dlUninstall.textContent = old; dlUninstall.disabled = false; }, 3000);
+      }
+    };
 
     const dl = bodyEl.querySelector('[data-action="download-installer"]');
     if (dl) dl.onclick = async () => {
@@ -642,14 +685,13 @@
         setTimeout(() => { dl.textContent = old; dl.disabled = false; }, 2500);
         return;
       }
-      // Fallback padrão: baixa o install.bat.
       try {
         await openExternal(INSTALLER_URL);
-        if (fb) fb.innerHTML = `<span class="astral-good">📥 Download iniciado.</span> Abra a pasta Downloads e dê duplo-clique no <code>install.bat</code>.`;
-        toast("install.bat baixando — duplo-clique pra executar", 5000);
-        dl.textContent = "✓ Baixando…";
+        if (fb) fb.innerHTML = `<span class="astral-good">📥 Download iniciado.</span> Abra Downloads e dê duplo-clique no <code>install.bat</code>.`;
+        toast("install.bat baixando", 4000);
+        dl.textContent = "✓ Baixado";
       } catch (e) {
-        if (fb) fb.innerHTML = `<span class="astral-bad">❌ ${escapeHtml(e.message || "Não consegui abrir o download.")}</span>`;
+        if (fb) fb.innerHTML = `<span class="astral-bad">❌ ${escapeHtml(e.message || "Erro no download.")}</span>`;
       } finally {
         setTimeout(() => { dl.textContent = old; dl.disabled = false; }, 3000);
       }
@@ -668,6 +710,9 @@
 
     const viewSrc = bodyEl.querySelector('[data-action="view-source"]');
     if (viewSrc) viewSrc.onclick = (e) => { e.preventDefault(); openExternal(INSTALLER_SOURCE_URL); };
+
+    const viewWatcherSrc = bodyEl.querySelector('[data-action="view-watcher-source"]');
+    if (viewWatcherSrc) viewWatcherSrc.onclick = (e) => { e.preventDefault(); openExternal(WATCHER_SOURCE_URL); };
   }
 
   // ---- Modelos ----
