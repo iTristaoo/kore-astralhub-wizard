@@ -98,6 +98,23 @@
   line-height: 1.45;
 }
 #astral-modal * { box-sizing: border-box; }
+/* Blindagem contra o CSS global do OpenCode (que estiliza tags/layout da página) */
+#astral-modal div,
+#astral-modal h2,
+#astral-modal h3,
+#astral-modal p {
+  max-width: none;
+  float: none;
+  grid-area: auto;
+}
+#astral-modal > .astral-side,
+#astral-modal > .astral-main {
+  position: relative;
+  margin: 0;
+  inset: auto;
+  transform: none;
+}
+#astral-modal h2, #astral-modal h3, #astral-modal p { margin: 0; }
 
 /* ============ Sidebar (igual .kr-side) ============ */
 .astral-side {
