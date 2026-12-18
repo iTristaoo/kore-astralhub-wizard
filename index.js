@@ -38,6 +38,23 @@
   const kore = window.Kore || {};
   const toast = (msg, ms) => (kore.toast ? kore.toast(msg, ms || 3500) : console.log("[astral]", msg));
 
+  // Abre URL externa pelo daemon do Kore (webbrowser.open no SO; Electron bloqueia window.open).
+  async function openExternal(url) {
+    const base = (kore && kore.apiBase) || "http://127.0.0.1:41990";
+    try {
+      const res = await fetch(base + "/api/open-url", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url }),
+      });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+    } catch (e) {
+      // Fallback: tenta window.open mesmo (algumas janelas do Kore permitem) e pede pro usuário copiar.
+      try { window.open(url, "_blank", "noopener,noreferrer"); } catch {}
+      toast("Não consegui abrir. Copie: " + url.slice(0, 60) + "…", 6000);
+    }
+  }
+
   // ========================================================================
   // AstralHub Admin API client (usa fetch mediado do Kore)
   // ========================================================================
@@ -365,7 +382,7 @@
     const openSignup = bodyEl.querySelector('[data-action="open-signup"]');
     if (openSignup) openSignup.onclick = () => {
       const p = PROVIDERS.find((x) => x.id === state.wizardProvider);
-      if (p) window.open(p.signup, "_blank", "noopener,noreferrer");
+      if (p) openExternal(p.signup);
     };
 
     const save = bodyEl.querySelector('[data-action="save"]');
@@ -500,7 +517,7 @@
     const retry = bodyEl.querySelector('[data-action="retry"]');
     if (retry) retry.onclick = async () => { retry.disabled = true; await refreshState(); updateFabStatus(); render(); };
     const dl = bodyEl.querySelector('[data-action="download"]');
-    if (dl) dl.onclick = () => window.open("https://github.com/saimuelbr/astralhub/releases", "_blank", "noopener,noreferrer");
+    if (dl) dl.onclick = () => openExternal("https://github.com/saimuelbr/astralhub/releases");
   }
 
   // ========================================================================
