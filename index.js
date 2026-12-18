@@ -286,7 +286,7 @@
     modal.id = "astral-modal";
     modal.innerHTML = `
       <div class="astral-header">
-        <div class="astral-title">AstralHub Bridge <span class="astral-badge">v1.5</span></div>
+        <div class="astral-title">AstralHub Bridge <span class="astral-badge">v1.5.2</span></div>
         <button class="astral-close" type="button" aria-label="Fechar">×</button>
       </div>
       <div class="astral-tabs">
