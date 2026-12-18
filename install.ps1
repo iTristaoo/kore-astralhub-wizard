@@ -1,0 +1,159 @@
+# AstralHub Bridge - instalador 1-clique
+# Le /v1/models do AstralHub e mescla como provider "astralhub" no opencode.json.
+# Companion do plugin https://github.com/iTristaoo/kore-astralhub-wizard
+
+$ErrorActionPreference = 'Stop'
+
+$astral  = 'http://127.0.0.1:4319'
+$cfgPath = Join-Path $HOME '.config\opencode\opencode.json'
+
+Write-Host ''
+Write-Host '===============================================' -ForegroundColor Cyan
+Write-Host '  AstralHub Bridge - Instalador' -ForegroundColor Cyan
+Write-Host '===============================================' -ForegroundColor Cyan
+Write-Host ''
+
+# ---- 1. Confirma que o AstralHub esta rodando ----
+Write-Host '[1/4] Verificando AstralHub em 127.0.0.1:4319...'
+try {
+    $live = Invoke-WebRequest -Uri ("$astral/live") -TimeoutSec 3 -UseBasicParsing
+    if ($live.StatusCode -ne 200) { throw 'HTTP ' + $live.StatusCode }
+    Write-Host '      OK - AstralHub esta rodando.' -ForegroundColor Green
+}
+catch {
+    Write-Host '      ERRO - AstralHub nao esta rodando!' -ForegroundColor Red
+    Write-Host '      Abra o AstralHub primeiro e rode esse instalador de novo.' -ForegroundColor Yellow
+    exit 1
+}
+
+# ---- 2. Baixa lista de modelos ----
+Write-Host ''
+Write-Host '[2/4] Baixando lista de modelos do AstralHub...'
+try {
+    $r = Invoke-WebRequest -Uri ("$astral/v1/models") -TimeoutSec 10 -UseBasicParsing
+    $modelsData = $r.Content | ConvertFrom-Json
+    $models = @($modelsData.data)
+    if ($models.Count -eq 0) { throw 'lista vazia' }
+    Write-Host ("      OK - {0} modelos disponiveis." -f $models.Count) -ForegroundColor Green
+}
+catch {
+    Write-Host '      ERRO - sem modelos no AstralHub.' -ForegroundColor Red
+    Write-Host '      Crie pelo menos 1 conta em algum provider no AstralHub.' -ForegroundColor Yellow
+    exit 1
+}
+
+# Rotulos amigaveis dos providers upstream
+$labels = @{
+    'nvidia'      = 'NVIDIA NIM'
+    'opencode'    = 'OpenCode'
+    'tokenharbor' = 'TokenHarbor'
+    'sandbase'    = 'SandBase'
+    'tokenrouter' = 'TokenRouter'
+    'numes'       = 'Numes.ai'
+    'ccode'       = 'CCode'
+}
+
+# Monta o mapa de models no formato que o opencode.json espera
+$modelsHash = [ordered]@{}
+foreach ($m in $models) {
+    if (-not $m.id) { continue }
+    $baseName = if ($m.name) { $m.name } else { $m.id }
+    $owner = if ($m.owned_by) { $m.owned_by } else { $m.provider }
+    $label = $null
+    if ($owner -and $labels.ContainsKey($owner)) { $label = $labels[$owner] }
+    $displayName = if ($label) { "$baseName ($label)" } else { "$baseName" }
+    $modelsHash[$m.id] = @{ name = $displayName }
+}
+
+# Converte PSCustomObject recursivamente em ordered hashtable (pra preservar ordem no ConvertTo-Json de volta)
+function ConvertTo-OrderedHashtable($o) {
+    if ($null -eq $o) { return $null }
+    if ($o -is [System.Collections.IDictionary]) {
+        $h = [ordered]@{}
+        foreach ($k in $o.Keys) { $h[[string]$k] = ConvertTo-OrderedHashtable $o[$k] }
+        return $h
+    }
+    if ($o -is [System.Management.Automation.PSCustomObject]) {
+        $h = [ordered]@{}
+        foreach ($p in $o.PSObject.Properties) { $h[$p.Name] = ConvertTo-OrderedHashtable $p.Value }
+        return $h
+    }
+    if ($o -is [System.Collections.IEnumerable] -and -not ($o -is [string])) {
+        $list = @()
+        foreach ($i in $o) { $list += , (ConvertTo-OrderedHashtable $i) }
+        return $list
+    }
+    return $o
+}
+
+# ---- 3. Le opencode.json atual ----
+Write-Host ''
+Write-Host "[3/4] Lendo $cfgPath"
+$cfg = [ordered]@{}
+if (Test-Path $cfgPath) {
+    try {
+        $raw = Get-Content $cfgPath -Raw -Encoding UTF8
+        if ($raw.Trim()) {
+            $parsed = $raw | ConvertFrom-Json
+            $cfg = ConvertTo-OrderedHashtable $parsed
+        }
+        Write-Host '      OK - config atual carregada.' -ForegroundColor Green
+    }
+    catch {
+        Write-Host '      AVISO - opencode.json com JSON invalido; criando um novo.' -ForegroundColor Yellow
+        $cfg = [ordered]@{}
+    }
+}
+else {
+    Write-Host '      Sem config atual - criando um novo.'
+}
+
+# Garante que providers existe como dicionario
+if (-not $cfg.Contains('providers') -or $cfg['providers'] -isnot [System.Collections.IDictionary]) {
+    $cfg['providers'] = [ordered]@{}
+}
+
+# Preserva apiKey customizada se ja tiver
+$existingKey = 'astral-local'
+if ($cfg['providers'].Contains('astralhub')) {
+    $prev = $cfg['providers']['astralhub']
+    if ($prev -is [System.Collections.IDictionary] -and $prev.Contains('settings') -and $prev['settings'].Contains('apiKey')) {
+        $k = [string]$prev['settings']['apiKey']
+        if ($k.Trim()) { $existingKey = $k }
+    }
+}
+
+# Monta o bloco astralhub completo
+$cfg['providers']['astralhub'] = [ordered]@{
+    name     = 'AstralHub (Kore)'
+    package  = '@ai-sdk/openai-compatible'
+    settings = [ordered]@{
+        baseURL = "$astral/v1"
+        apiKey  = $existingKey
+    }
+    models   = $modelsHash
+}
+
+# ---- 4. Grava atomico ----
+Write-Host ''
+Write-Host '[4/4] Salvando opencode.json...'
+$cfgDir = Split-Path $cfgPath -Parent
+if (-not (Test-Path $cfgDir)) { New-Item -ItemType Directory -Path $cfgDir -Force | Out-Null }
+
+$jsonOut = $cfg | ConvertTo-Json -Depth 20
+$tmp = $cfgPath + '.astral.tmp'
+$utf8NoBom = New-Object System.Text.UTF8Encoding $false
+[System.IO.File]::WriteAllText($tmp, $jsonOut, $utf8NoBom)
+Move-Item -Path $tmp -Destination $cfgPath -Force
+Write-Host '      OK - gravado (atomic rename, UTF-8 sem BOM).' -ForegroundColor Green
+
+Write-Host ''
+Write-Host '===============================================' -ForegroundColor Cyan
+Write-Host ("  Instalado! {0} modelos ativos." -f $models.Count) -ForegroundColor Green
+Write-Host '===============================================' -ForegroundColor Cyan
+Write-Host ''
+Write-Host 'Proximo passo:' -ForegroundColor Yellow
+Write-Host '  1. Abra uma CONVERSA NOVA no OpenCode (ou feche e abra de novo)'
+Write-Host '  2. Clique no seletor de modelo (Build > ...)'
+Write-Host '  3. Procure o grupo "AstralHub (Kore)"'
+Write-Host ''

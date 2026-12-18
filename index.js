@@ -286,7 +286,7 @@
     modal.id = "astral-modal";
     modal.innerHTML = `
       <div class="astral-header">
-        <div class="astral-title">AstralHub Bridge <span class="astral-badge">v1.3.1</span></div>
+        <div class="astral-title">AstralHub Bridge <span class="astral-badge">v1.4</span></div>
         <button class="astral-close" type="button" aria-label="Fechar">×</button>
       </div>
       <div class="astral-tabs">
@@ -548,6 +548,9 @@
     return map[id] || "#888";
   }
 
+  const INSTALLER_URL = "https://github.com/iTristaoo/kore-astralhub-wizard/raw/main/install.bat";
+  const INSTALLER_SOURCE_URL = "https://github.com/iTristaoo/kore-astralhub-wizard/blob/main/install.ps1";
+
   // ---- Instalar (aba principal) ----
   function renderInstall() {
     if (!state.online) return renderOffline();
@@ -556,12 +559,12 @@
         <div class="astral-card-title">Integração com o OpenCode</div>
         <div class="astral-hint">
           AstralHub detectado com <strong>${state.models.length} modelos</strong>.
-          Vou gerar o bloco <code>astralhub</code> pro seu <code>opencode.json</code> — depois de
-          colar, os modelos aparecem no seletor (<em>Build > …</em>) junto com Kafox, Groq etc.
+          Clica no botão abaixo pra baixar o instalador. Ele mescla o
+          <code>astralhub</code> no teu <code>opencode.json</code> preservando tudo que já tá lá
+          (Kafox, XingChi, etc) — e daí os modelos aparecem no seletor (<em>Build > …</em>) na próxima conversa.
         </div>
         <div class="astral-row" style="margin-top:14px">
-          <button class="astral-btn astral-btn-primary" data-action="copy-config">📋 Copiar config</button>
-          <button class="astral-btn" data-action="open-config-dir">📁 Abrir pasta do opencode.json</button>
+          <button class="astral-btn astral-btn-primary" data-action="download-installer">🚀 Baixar instalador (install.bat)</button>
           <button class="astral-btn" data-action="refresh">Atualizar</button>
         </div>
         <div id="astral-install-feedback" class="astral-hint" style="margin-top:10px"></div>
@@ -570,36 +573,47 @@
       <div class="astral-card">
         <div class="astral-card-title">Passos</div>
         <ol class="astral-guide-ol">
-          <li>Clique em <strong>📋 Copiar config</strong> (snippet com os ${state.models.length} modelos vai pro clipboard)</li>
-          <li>Clique em <strong>📁 Abrir pasta do opencode.json</strong> (abre no seu explorador de arquivos)</li>
-          <li>Abra o <code>opencode.json</code> num editor</li>
-          <li>Dentro de <code>"providers": { … }</code>, cole o bloco copiado
-            (lembra da vírgula depois do último provider existente, tipo <em>kafox</em>)</li>
-          <li>Salve e abra conversa nova no OpenCode → grupo <strong>AstralHub (Kore)</strong> aparece no seletor</li>
+          <li>Clica em <strong>🚀 Baixar instalador</strong> — browser baixa <code>install.bat</code> pra pasta Downloads</li>
+          <li>Abre a pasta Downloads e dá <strong>duplo-clique</strong> no <code>install.bat</code>
+            <br/><em class="astral-muted">(se o Windows avisar "Windows protegeu seu PC" por ser arquivo baixado, clica em "Mais informações" → "Executar mesmo assim" — é PowerShell local sem rede)</em>
+          </li>
+          <li>Terminal preto abre, instala em 2 segundos, pede "Pressione qualquer tecla", fecha</li>
+          <li>Abre conversa nova no OpenCode — grupo <strong>AstralHub (Kore)</strong> aparece no seletor com ${state.models.length} modelos</li>
         </ol>
       </div>
 
       <div class="astral-card">
-        <div class="astral-card-title">Preview do snippet</div>
-        <pre class="astral-code" id="astral-config"><code>${escapeHtml(configSnippetAsText())}</code></pre>
+        <div class="astral-card-title">O que o instalador faz</div>
+        <div class="astral-hint">
+          <ul class="astral-guide-ul" style="margin-top:0">
+            <li>Verifica que o AstralHub tá rodando em <code>127.0.0.1:4319</code></li>
+            <li>Baixa <code>/v1/models</code> do AstralHub local (pega a lista ao vivo)</li>
+            <li>Lê o <code>opencode.json</code> atual (<code>~/.config/opencode/opencode.json</code>)</li>
+            <li>Mescla o bloco <code>astralhub</code> preservando os outros providers que você já tem</li>
+            <li>Preserva tua <code>apiKey</code> custom do astralhub se tiver trocado antes</li>
+            <li>Grava com atomic rename (sem corromper arquivo mesmo se bugar no meio)</li>
+          </ul>
+          <br/>
+          É <strong>PowerShell local</strong>, sem compilação, sem .exe pra Windows SmartScreen reclamar.
+          Dá pra abrir no notepad e ler cada linha —
+          <a href="#" data-action="view-source">ver código fonte no GitHub</a>.
+        </div>
       </div>
 
       <div class="astral-card">
-        <div class="astral-card-title">Por que não é 1 clique?</div>
+        <div class="astral-card-title">Atualizar quando AstralHub ganhar modelos novos</div>
         <div class="astral-hint">
-          Tentei usar <code>opencode:///api/experimental/fs/write</code> pra escrever o arquivo
-          direto — mas no build de release do Kore essa API (flag <code>opencode_api</code>)
-          está desligada ("unavailable in releases"). Quando ela voltar a ser liberada, atualizo
-          o plugin e volta a ser 1 clique.
+          Mesma coisa: baixa o <code>install.bat</code> de novo (ou executa o que você já baixou — pode salvar no desktop).
+          O instalador é <strong>idempotente</strong>: substitui o bloco <code>astralhub</code> com a lista atualizada
+          e mantém os outros providers intactos.
         </div>
       </div>
 
       <div class="astral-card">
         <div class="astral-card-title">Gerenciar contas & WARP</div>
         <div class="astral-hint">
-          Criar contas, rotacionar WARP e configurar combos é feito na UI/CLI do próprio
-          AstralHub — o <code>/api/*</code> admin dele rejeita cross-origin do Kore.
-          Dá uma olhada na aba <strong>Guia</strong> aqui do plugin pra saber o que fazer lá.
+          Criar contas, rotacionar WARP e configurar combos é feito na UI/CLI do próprio AstralHub.
+          Veja a aba <strong>Guia</strong> aqui do plugin pra receita completa dos 7 providers.
         </div>
         <div class="astral-row" style="margin-top:10px">
           <button class="astral-btn" data-action="open-astralhub">Abrir repo do AstralHub</button>
@@ -610,60 +624,34 @@
 
   function bindInstallActions() {
     const fb = bodyEl.querySelector("#astral-install-feedback");
-    const copy = bodyEl.querySelector('[data-action="copy-config"]');
-    if (copy) copy.onclick = async () => {
-      copy.disabled = true;
-      const old = copy.textContent;
-      copy.textContent = "Copiando…";
-      // Tenta a rota automática primeiro (silenciosamente).
+
+    const dl = bodyEl.querySelector('[data-action="download-installer"]');
+    if (dl) dl.onclick = async () => {
+      dl.disabled = true;
+      const old = dl.textContent;
+      dl.textContent = "Baixando…";
+      // Primeiro tenta o caminho auto (opencode:// se tiver — raramente funciona em release,
+      // mas é silencioso quando falha).
       const auto = await tryAutoInstall();
       if (auto) {
         if (fb) fb.innerHTML = `<span class="astral-good">✓ Instalado automático em <code>${escapeHtml(auto.path)}</code> com ${auto.modelsCount} modelos.</span> Abra conversa nova no OpenCode.`;
         toast(`AstralHub integrado · ${auto.modelsCount} modelos`, 5000);
-        copy.textContent = "✓ Instalado";
+        dl.textContent = "✓ Instalado";
         await refreshState();
         updateFabStatus();
-        setTimeout(() => { copy.textContent = old; copy.disabled = false; }, 2500);
+        setTimeout(() => { dl.textContent = old; dl.disabled = false; }, 2500);
         return;
       }
-      // Fallback: copia pro clipboard.
-      const ok = await copyConfigSnippet();
-      if (ok) {
-        if (fb) fb.innerHTML = `<span class="astral-good">📋 Snippet copiado!</span> Agora cole dentro de <code>"providers"</code> no <code>opencode.json</code>.`;
-        toast("Copiado — cole dentro de \"providers\" no opencode.json", 5000);
-        copy.textContent = "✓ Copiado";
-      } else {
-        // Última: seleciona o <pre> pro user Ctrl+C
-        const pre = bodyEl.querySelector("#astral-config");
-        if (pre) {
-          const range = document.createRange();
-          range.selectNodeContents(pre);
-          const sel = window.getSelection();
-          sel.removeAllRanges();
-          sel.addRange(range);
-        }
-        if (fb) fb.innerHTML = `<span class="astral-warn">Clipboard bloqueado.</span> Snippet selecionado, use Ctrl+C.`;
-        copy.textContent = "Selecionado";
-      }
-      setTimeout(() => { copy.textContent = old; copy.disabled = false; }, 2500);
-    };
-
-    const openDir = bodyEl.querySelector('[data-action="open-config-dir"]');
-    if (openDir) openDir.onclick = async () => {
-      // Tenta abrir a pasta via /api/open-url do Kore daemon.
-      // Pode falhar porque só aceita http(s) — se falhar, mostra o caminho pro user copiar.
-      const userProfile = await guessUserProfile();
-      const dirUrl = `file:///${userProfile}/.config/opencode/`;
+      // Fallback padrão: baixa o install.bat.
       try {
-        await openExternal(dirUrl);
-        toast("Abrindo pasta do opencode.json…", 3500);
-      } catch {
-        try {
-          await navigator.clipboard.writeText(`${userProfile}/.config/opencode/opencode.json`);
-          toast("Caminho copiado pro clipboard — cole no Win+R ou no explorador.", 5000);
-        } catch {
-          toast(`Caminho: ${userProfile}/.config/opencode/opencode.json`, 7000);
-        }
+        await openExternal(INSTALLER_URL);
+        if (fb) fb.innerHTML = `<span class="astral-good">📥 Download iniciado.</span> Abra a pasta Downloads e dê duplo-clique no <code>install.bat</code>.`;
+        toast("install.bat baixando — duplo-clique pra executar", 5000);
+        dl.textContent = "✓ Baixando…";
+      } catch (e) {
+        if (fb) fb.innerHTML = `<span class="astral-bad">❌ ${escapeHtml(e.message || "Não consegui abrir o download.")}</span>`;
+      } finally {
+        setTimeout(() => { dl.textContent = old; dl.disabled = false; }, 3000);
       }
     };
 
@@ -674,19 +662,12 @@
       updateFabStatus();
       render();
     };
+
     const open = bodyEl.querySelector('[data-action="open-astralhub"]');
     if (open) open.onclick = () => openExternal("https://github.com/saimuelbr/astralhub");
-  }
 
-  async function guessUserProfile() {
-    // Best-effort pra Windows: tenta inferir de várias fontes.
-    // Plugin JS não tem acesso a env vars — a estimativa é via config path do OpenCode.
-    if (state.configPath) {
-      const idx = state.configPath.replace(/\\/g, "/").indexOf("/.config/opencode");
-      if (idx > 0) return state.configPath.replace(/\\/g, "/").substring(0, idx);
-    }
-    // Fallback: path padrão do Windows.
-    return "C:/Users/SEU_USUARIO";
+    const viewSrc = bodyEl.querySelector('[data-action="view-source"]');
+    if (viewSrc) viewSrc.onclick = (e) => { e.preventDefault(); openExternal(INSTALLER_SOURCE_URL); };
   }
 
   // ---- Modelos ----
