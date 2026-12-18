@@ -105,6 +105,8 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
+  min-width: 0;
+  overflow: hidden;
 }
 .astral-brand {
   display: flex;
@@ -174,24 +176,156 @@
   color: currentColor;
 }
 .astral-side-icon svg { display: block; }
-.astral-side-foot {
+.astral-side-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* Mini status card na sidebar (preenche o espaço vazio) */
+.astral-side-status {
   margin-top: auto;
-  padding: 10px 8px 2px;
+  padding-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.astral-side-card {
+  background: color-mix(in srgb, var(--kr-text) 4%, var(--kr-panel));
+  border: 1px solid var(--kr-line);
+  border-radius: 10px;
+  padding: 10px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.astral-side-card-offline {
+  border-color: color-mix(in srgb, var(--kr-bad) 35%, var(--kr-line));
+  background: color-mix(in srgb, var(--kr-bad) 6%, var(--kr-panel));
+}
+.astral-side-card-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.astral-side-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--kr-bad);
+  box-shadow: 0 0 6px var(--kr-bad);
+  flex: none;
+}
+.astral-side-dot-ok {
+  background: var(--kr-ok);
+  box-shadow: 0 0 6px var(--kr-ok);
+}
+.astral-side-card-title {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--kr-text);
+  letter-spacing: -0.1px;
+}
+.astral-side-card-ver {
+  margin-left: auto;
+  font-size: 10px;
+  color: var(--kr-muted);
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--kr-line);
+}
+.astral-side-card-sub {
+  font-size: 11px;
+  color: var(--kr-muted);
+  line-height: 1.45;
+}
+.astral-side-card-sub code {
+  font-family: var(--v2-font-family-code, var(--font-family-mono, ui-monospace), monospace);
+  background: color-mix(in srgb, var(--kr-text) 6%, transparent);
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 10px;
+  color: var(--kr-accent);
+}
+.astral-side-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.astral-side-metric {
+  text-align: left;
+  padding: 2px 0;
+}
+.astral-side-metric-label {
+  font-size: 9.5px;
+  color: var(--kr-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-bottom: 1px;
+}
+.astral-side-metric-value {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.2px;
+  color: var(--kr-text);
+  line-height: 1.1;
+}
+.astral-side-btn-full {
+  width: 100%;
+  padding: 7px 10px;
+  justify-content: center;
+}
+
+/* Footer da sidebar: colado embaixo, contido no container */
+.astral-side-foot {
+  padding: 10px 2px 2px;
+  margin-top: 10px;
   border-top: 1px solid var(--kr-line);
   font-size: 11px;
   color: var(--kr-muted);
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
 }
-.astral-side-foot a {
-  color: var(--kr-muted);
-  text-decoration: none;
+.astral-side-foot-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  overflow: hidden;
+}
+.astral-side-foot-tag {
+  opacity: 0.55;
+  font-weight: 400;
+}
+.astral-side-foot-row strong {
+  color: var(--kr-text);
+  font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.astral-side-foot a:hover { color: var(--kr-accent); }
+.astral-side-foot-link {
+  color: var(--kr-muted);
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--kr-line);
+  background: color-mix(in srgb, var(--kr-text) 3%, transparent);
+  font-size: 10.5px;
+  white-space: nowrap;
+  transition: border-color 0.14s, color 0.14s;
+}
+.astral-side-foot-link:hover {
+  color: var(--kr-accent);
+  border-color: color-mix(in srgb, var(--kr-accent) 45%, transparent);
+}
+.astral-side-foot-link svg { opacity: 0.7; }
 
 /* ============ Main (igual .kr-main) ============ */
 .astral-main {

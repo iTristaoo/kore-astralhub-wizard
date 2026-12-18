@@ -307,17 +307,28 @@
         <div class="astral-brand">
           <div class="astral-logo">A</div>
           <div class="astral-brand-name">AstralHub</div>
-          <div class="astral-brand-ver">v1.5</div>
+          <div class="astral-brand-ver">v1.6</div>
         </div>
-        ${TABS.map(t => `
-          <button class="astral-side-btn" data-tab="${t.id}" type="button">
-            <span class="astral-side-icon">${t.icon}</span>
-            <span>${t.label}</span>
-          </button>
-        `).join("")}
+        <nav class="astral-side-nav">
+          ${TABS.map(t => `
+            <button class="astral-side-btn" data-tab="${t.id}" type="button">
+              <span class="astral-side-icon">${t.icon}</span>
+              <span>${t.label}</span>
+            </button>
+          `).join("")}
+        </nav>
+
+        <div class="astral-side-status" id="astral-side-status"></div>
+
         <div class="astral-side-foot">
-          <div>Bridge local pro OpenCode</div>
-          <div><a href="#" data-action="open-repo">github.com/iTristaoo/kore-astralhub-wizard</a></div>
+          <div class="astral-side-foot-row">
+            <span class="astral-side-foot-tag">por</span>
+            <strong>iTristaoo</strong>
+          </div>
+          <a href="#" data-action="open-repo" class="astral-side-foot-link">
+            <span>Repositório</span>
+            ${ICONS.external}
+          </a>
         </div>
       </aside>
       <main class="astral-main">
@@ -370,6 +381,8 @@
     const subEl = backdropEl.querySelector("#astral-main-sub");
     if (titleEl) titleEl.textContent = title;
     if (subEl) subEl.textContent = sub;
+
+    renderSideStatus();
 
     if (!state.online && activeTab !== "install") {
       bodyEl.innerHTML = renderOffline();
@@ -872,6 +885,64 @@
         </div>
       </section>
     `;
+  }
+
+  // Mini status card fixo na sidebar — sempre visível em qualquer aba.
+  function renderSideStatus() {
+    const el = backdropEl && backdropEl.querySelector("#astral-side-status");
+    if (!el) return;
+    const h = state.health || {};
+    const accEnabled = (h.accounts && h.accounts.enabled) || 0;
+    const providers = Array.isArray(h.providers) ? h.providers.length : 0;
+
+    if (!state.online) {
+      el.innerHTML = `
+        <div class="astral-side-card astral-side-card-offline">
+          <div class="astral-side-card-head">
+            <span class="astral-side-dot"></span>
+            <span class="astral-side-card-title">Offline</span>
+          </div>
+          <div class="astral-side-card-sub">
+            AstralHub não respondeu em <code class="astral-mono">:4319</code>
+          </div>
+          <button class="astral-btn astral-side-btn-full" data-action="side-retry" type="button">
+            Tentar de novo
+          </button>
+        </div>
+      `;
+      const btn = el.querySelector('[data-action="side-retry"]');
+      if (btn) btn.onclick = async () => { await refreshState(); updateFabStatus(); render(); };
+      return;
+    }
+
+    el.innerHTML = `
+      <div class="astral-side-card">
+        <div class="astral-side-card-head">
+          <span class="astral-side-dot astral-side-dot-ok"></span>
+          <span class="astral-side-card-title">Online</span>
+          ${h.version ? `<span class="astral-side-card-ver">v${escapeHtml(h.version)}</span>` : ""}
+        </div>
+        <div class="astral-side-metrics">
+          <div class="astral-side-metric">
+            <div class="astral-side-metric-label">Modelos</div>
+            <div class="astral-side-metric-value">${state.models.length}</div>
+          </div>
+          <div class="astral-side-metric">
+            <div class="astral-side-metric-label">Contas</div>
+            <div class="astral-side-metric-value">${accEnabled}</div>
+          </div>
+          <div class="astral-side-metric">
+            <div class="astral-side-metric-label">Providers</div>
+            <div class="astral-side-metric-value">${providers}</div>
+          </div>
+        </div>
+      </div>
+      <button class="astral-btn primary astral-side-btn-full" data-action="side-install" type="button">
+        Baixar auto-sync
+      </button>
+    `;
+    const inst = el.querySelector('[data-action="side-install"]');
+    if (inst) inst.onclick = async () => { activeTab = "install"; render(); };
   }
 
   function statTile(label, valueHtml, state) {
