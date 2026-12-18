@@ -1,9 +1,9 @@
 {
   "id": "kore-astralhub-wizard",
   "name": "AstralHub Bridge",
-  "version": "1.3.1",
+  "version": "1.4.0",
   "author": "iTristao",
-  "description": "Mostra todos os modelos do AstralHub e gera a config pronta pra adicionar como provider no OpenCode. Inclui guia completo em PT-BR de como configurar contas em cada provider (OpenCode, TokenHarbor, NVIDIA, SandBase, TokenRouter, Numes, CCode), quando usar rota direta vs WARP e como montar combos (round-robin vs fallback).",
+  "description": "Adiciona o AstralHub como provider do OpenCode em 1 clique via instalador .bat/.ps1 local (sem copiar JSON, sem arrastar arquivo). Mostra todos os modelos do AstralHub e inclui guia completo em PT-BR de como configurar contas (OpenCode, TokenHarbor, NVIDIA, SandBase, TokenRouter, Numes, CCode), direto vs WARP e combos (round-robin vs fallback).",
   "category": "utilities",
   "entry_js": "index.js",
   "entry_css": "style.css",
