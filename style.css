@@ -738,6 +738,21 @@
   line-height: 1.5;
   color: var(--kr-text);
 }
+/* FAQ e respostas em prosa dentro dos accordions do Guia */
+.astral-guide-provider-body p {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--kr-muted);
+}
+.astral-guide-provider-body p strong,
+.astral-guide-provider-body p em { color: var(--kr-text); }
+.astral-guide-provider-body p code,
+.astral-card > .astral-guide-row code {
+  font-family: var(--v2-font-family-code, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
 
 /* ============ Offline ============ */
 .astral-offline {

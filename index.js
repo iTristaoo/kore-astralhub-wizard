@@ -307,7 +307,7 @@
         <div class="astral-brand">
           <div class="astral-logo">A</div>
           <div class="astral-brand-name">AstralHub</div>
-          <div class="astral-brand-ver">v1.6</div>
+          <div class="astral-brand-ver">v1.7</div>
         </div>
         <div class="astral-side-nav">
           ${TABS.map(t => `
@@ -401,81 +401,145 @@
       {
         id: "opencode",
         name: "OpenCode",
-        signup: "https://opencode.ai/signup",
+        signup: "https://opencode.ai/console/",
+        create: "Login com Google (recomendado). Crie as contas no site antes de adicionar ao AstralHub.",
         recommended: 4,
         max: 6,
         strategy: "fallback",
-        quota: "Cota diária individual por conta",
-        routing: "WARP 1-5 + rota direta — alterne pra driblar rate-limit",
-        tip: "Provider mais usado. Crie 4 contas (recomendado), uma em cada WARP; se bater limite, pula pra próxima.",
+        quota: "Cota diária individual por conta; reseta 24h após atingir o limite.",
+        routing: "Conta 1 direta + contas 2–6 em WARP 1–5 (uma rota diferente por conta).",
+        tip: "Fallback: queima a conta 1 antes de tocar nas reservas. Não passe de 6 contas — acima do limite o provider pode detectar abuso e bloquear seu acesso por vários dias.",
       },
       {
         id: "tokenharbor",
         name: "TokenHarbor",
-        signup: "https://tokenharbor.ai/register",
+        signup: "https://tokenharbor.ai",
+        create: "Login com Google — único método funcional no momento.",
         recommended: 5,
         max: 7,
         strategy: "round-robin",
-        quota: "Cota semanal grande (reset toda segunda)",
-        routing: "3 contas direto + 4 contas em WARP distintos",
-        tip: "Vale rodar em round-robin: divide a carga entre as 5 keys e dura a semana inteira.",
+        quota: "Cota semanal grande, reset a cada 7 dias.",
+        routing: "3 contas diretas + 4 contas em WARP 1–4.",
+        tip: "Round-robin distribui a carga entre as 5 contas e dura a semana inteira. Acima de 7 contas o provider pode desativar contas e marcar seu IP/fingerprint em blacklist.",
       },
       {
         id: "nvidia",
         name: "NVIDIA NIM (build.nvidia.com)",
-        signup: "https://build.nvidia.com/explore/discover",
+        signup: "https://build.nvidia.com/",
+        create: "Cadastro com e-mail + senha e confirmação por telefone (único método atual).",
         recommended: 2,
         max: 3,
         strategy: "round-robin",
-        quota: "40 requests/min por key, sem limite diário claro",
-        routing: "1 direto + 1 em WARP 1 (ou 2)",
-        tip: "Os modelos Nemotron, Inkling e Minimax são daqui. Round-robin resolve bem o 40/min.",
+        quota: "40 requests/min por API key.",
+        routing: "Conta 1 direta + contas 2–3 em WARP 1–2.",
+        tip: "Round-robin resolve o teto de 40/min. Até 3 contas é tranquilo; acima disso começa o risco de bloqueio. Modelos Nemotron, Inkling e Minimax vêm daqui.",
       },
       {
         id: "sandbase",
         name: "SandBase",
-        signup: "https://sandbase.ai/signup",
+        signup: "https://www.sandbase.ai",
+        create: "Login com Google (recomendado).",
         recommended: 2,
         max: 4,
         strategy: "fallback",
-        quota: "Cota diária generosa",
-        routing: "WARP 1-3 + 1 rota direta de reserva",
-        tip: "Fallback: usa a conta 1 até quebrar; só então vai pra conta 2. Preserva a quota das reservas.",
+        quota: "Cota diária gratuita generosa.",
+        routing: "Conta 1 direta + contas 2–4 em WARP 1–3.",
+        tip: "Fallback: usa a conta 1 até quebrar e só então vai pras reservas. Não passe de 4 contas — não é necessário e aumenta o risco de bloqueio.",
       },
       {
         id: "tokenrouter",
         name: "TokenRouter",
-        signup: "https://tokenrouter.ai/register",
+        signup: "https://www.tokenrouter.com",
+        create: "Login com Google (recomendado).",
         recommended: 2,
         max: 3,
         strategy: "round-robin",
-        quota: "Quota diária muito generosa (uma das melhores)",
-        routing: "1 direto + 1 WARP",
-        tip: "Com só 2 contas em round-robin você raramente bate o teto. Priorize no combo.",
+        quota: "Cota diária gratuita bem generosa.",
+        routing: "Conta 1 direta + contas 2–3 em WARP 1–2.",
+        tip: "Com 2 contas em round-robin você raramente bate o teto. Acima do recomendado há risco de ban por atividade abusiva.",
       },
       {
         id: "numes",
         name: "Numes.ai",
-        signup: "https://numes.ai/signup",
+        signup: "https://numes.ai",
+        create: "Login com Google.",
         recommended: 1,
         max: 2,
         strategy: "fallback",
-        quota: "Variável — provider mais instável da lista",
-        routing: "1 direto + opcional 1 em WARP 1",
-        tip: "Use como último recurso no combo de fallback. Não gaste tempo criando 3+ contas aqui.",
+        quota: "Incerta — provider extremamente instável.",
+        routing: "Conta 1 direta + conta 2 em WARP 1.",
+        tip: "Use como último recurso no combo. Não passe de 2 contas — acima do máximo há risco de ban.",
       },
       {
         id: "ccode",
         name: "CCode",
-        signup: "https://ccode.ai/register",
+        signup: "https://ccode.si",
+        create: "Login com GitHub (único método funcional — sem GitHub não recebe o saldo mensal).",
         recommended: 2,
         max: 4,
         strategy: "fallback",
-        quota: "Pago (~$10/mês) com quota confortável",
-        routing: "WARP 1-3 + 1 reserva direta",
-        tip: "Se puder pagar, vale pelo acesso a modelos top. Combine com os gratuitos em fallback.",
+        quota: "US$ 10/mês por conta (US$ 2 a cada 5h, US$ 5/semana, US$ 10/mês).",
+        routing: "Conta 1 direta + contas 2–4 em WARP 1–3.",
+        tip: "Fallback com no máximo 4 contas. Em testes, passar do máximo causou blacklist permanente do fingerprint e da faixa de IP.",
       },
     ];
+
+    const faq = [
+      {
+        q: "O que eu preciso fazer para usar no Kore?",
+        tag: "comece aqui",
+        a: `<p>O plugin só conecta o AstralHub ao OpenCode — <strong>ele não vem com cota pronta</strong>. Você precisa <strong>configurar as contas dos provedores no AstralHub</strong> (criar as contas, adicionar cada uma e atribuir uma rota), porque é de lá que sai toda a quota. Sem contas configuradas o <code>/v1/models</code> fica vazio e nada aparece no seletor do OpenCode.</p>
+            <p>Depois de configurar as contas, volte na aba <strong>Instalar</strong> e rode o <strong>auto-sync</strong> (ou o <code>install.bat</code>) pra regravar o <code>opencode.json</code> com os modelos novos.</p>`,
+      },
+      {
+        q: "Como eu configuro as contas?",
+        tag: "contas & rotas",
+        a: `<p>Na interface do AstralHub, para <strong>cada provedor</strong>:</p>
+            <ol class="astral-guide-ol">
+              <li>Crie a conta no site do provedor (o método recomendado está em cada cartão abaixo).</li>
+              <li>Adicione a conta no AstralHub e escolha a <strong>estratégia de uso</strong>: <em>round-robin</em> (alterna as contas) ou <em>fallback</em> (só vai pra próxima quando a atual quebra).</li>
+              <li>Atribua uma <strong>rota de requisição</strong> por conta — <em>Direta</em> ou <em>WARP 1–5</em> — seguindo o mapa do cartão. Nunca duas contas do mesmo provedor na mesma rota.</li>
+              <li>Clique em <strong>Test</strong> na conta: se ficar verde, está ativa.</li>
+            </ol>
+            <p>Respeite o número máximo de contas de cada provedor: passar do máximo é a principal causa de flag, restrição e ban. Quando todas as contas de um provedor baterem o limite, pare — não adicione mais contas.</p>`,
+      },
+      {
+        q: "Como posso aumentar o meu tempo de uso?",
+        tag: "combos",
+        a: `<p>Use os <strong>Combos</strong> do AstralHub: um combo junta vários modelos/contas atrás de um único nome de modelo (um "modelo virtual"). Ao escolher esse nome no OpenCode, o AstralHub distribui as requisições entre os membros do combo conforme a estratégia:</p>
+            <ul class="astral-guide-ul">
+              <li><strong>Round-robin</strong> — alterna entre todos os membros (recomendado). Multiplica a cota efetiva: 3 contas × 1000 req = 3000 req.</li>
+              <li><strong>Fallback</strong> — usa o primeiro até quebrar e passa pro próximo; preserva as reservas.</li>
+            </ul>
+            <p>Monte um combo em <strong>round-robin</strong> juntando provedores com cotas complementares (ex.: TokenHarbor semanal + NVIDIA 40 req/min + TokenRouter diária). Assim nenhuma conta carrega o tráfego sozinha e o tempo de uso sobe bastante.</p>`,
+      },
+      {
+        q: "O uso é infinito?",
+        tag: "expectativa real",
+        a: `<p><strong>Não.</strong> O AstralHub não foi feito pra entregar uma falsa promessa de uso infinito — isso seria totalmente instável e só causa dor de cabeça e estresse. Ele foi construído pra te dar uma experiência <strong>estável, sem quedas repentinas</strong>, aproveitando ao máximo o tempo de uso sem sofrer com limites pequenos.</p>
+            <p>Tempo médio de uso configurando <strong>todos os provedores</strong> como está neste guia e usando os <strong>Combos</strong> nativos do app: <strong>8–12 horas</strong>.</p>`,
+      },
+      {
+        q: "Para usar o plugin eu preciso do AstralHub instalado?",
+        tag: "requisito",
+        a: `<p><strong>Sim.</strong> O plugin não substitui o AstralHub — é preciso tê-lo instalado no mesmo computador e <strong>mantê-lo em execução</strong> em <code>127.0.0.1:4319</code> para o OpenCode/Kore conseguir falar com os modelos. Se o AstralHub fechar, o plugin fica offline e as requisições falham.</p>`,
+      },
+      {
+        q: "Preciso do aplicativo Cloudflare One Client para usar o WARP?",
+        tag: "atenção",
+        a: `<p><strong>Não.</strong> A conexão WARP foi integrada nativamente ao AstralHub — cada sandbox tem a própria saída, isolada, e não altera o sistema. <strong>Não deixe o aplicativo da Cloudflare aberto</strong>: ele ocupa a porta que o WARP nativo do AstralHub usa, e a conexão fica bloqueada porque a porta já está em uso. Use só o AstralHub.</p>`,
+      },
+    ];
+
+    const faqCards = faq.map((f) => `
+      <details class="astral-guide-provider">
+        <summary>
+          <strong>${escapeHtml(f.q)}</strong>
+          <span class="astral-tag astral-tag-ghost">${escapeHtml(f.tag)}</span>
+        </summary>
+        <div class="astral-guide-provider-body">${f.a}</div>
+      </details>
+    `).join("");
 
     const providerCards = providers.map((p) => `
       <details class="astral-guide-provider">
@@ -486,9 +550,11 @@
           <span class="astral-tag astral-tag-ghost">${p.strategy}</span>
         </summary>
         <div class="astral-guide-provider-body">
-          <div class="astral-guide-row"><span class="astral-guide-row-label">Quota</span><span>${escapeHtml(p.quota)}</span></div>
+          <div class="astral-guide-row"><span class="astral-guide-row-label">Cadastro</span><span>${escapeHtml(p.create)}</span></div>
+          <div class="astral-guide-row"><span class="astral-guide-row-label">Estratégia</span><span>${p.strategy === "round-robin" ? "Round-robin — alterna entre as contas" : "Fallback — usa a próxima quando a anterior quebra"}</span></div>
           <div class="astral-guide-row"><span class="astral-guide-row-label">Rota</span><span>${escapeHtml(p.routing)}</span></div>
-          <div class="astral-guide-row"><span class="astral-guide-row-label">Máx</span><span>${p.max} contas</span></div>
+          <div class="astral-guide-row"><span class="astral-guide-row-label">Contas</span><span>${p.recommended} recomendadas · máximo ${p.max}</span></div>
+          <div class="astral-guide-row"><span class="astral-guide-row-label">Quota</span><span>${escapeHtml(p.quota)}</span></div>
           <div class="astral-guide-tip">${escapeHtml(p.tip)}</div>
           <div class="astral-row" style="margin-top:8px">
             <button class="astral-btn" data-action="open-signup" data-url="${escapeHtml(p.signup)}">Abrir cadastro ${ICONS.external}</button>
@@ -499,16 +565,45 @@
 
     return `
       <div class="astral-card">
+        <div class="astral-card-head">
+          <h3>Perguntas frequentes</h3>
+          <span class="astral-tag astral-tag-ghost">FAQ oficial</span>
+        </div>
+        <p class="astral-sub">
+          Baseado no guia oficial atualizado do AstralHub (<code>docs/FULL-GUIDELINE.md</code>).
+          Clique em cada pergunta pra abrir a resposta.
+        </p>
+        ${faqCards}
+      </div>
+
+      <div class="astral-card">
         <div class="astral-card-title">Visão geral</div>
         <div class="astral-hint">
           O <strong>AstralHub</strong> junta <strong>7 providers gratuitos</strong> de LLM num só
           endpoint OpenAI-compatível (<code>${ASTRAL_BASE}/v1</code>). Pra você usar bem:
           <ol class="astral-guide-ol">
-            <li>Cria <strong>contas</strong> em cada provider (1 ou mais)</li>
+            <li><strong>Instale e mantenha o AstralHub aberto</strong> (<code>127.0.0.1:4319</code>) — o plugin não substitui o app</li>
+            <li>Crie <strong>contas</strong> em cada provider e adicione no AstralHub (o plugin não cria contas)</li>
             <li>Cada conta ganha uma <strong>rota</strong>: rota direta ou um dos 5 sandboxes <strong>WARP</strong> (IPs diferentes)</li>
             <li>Combina várias contas num <strong>combo</strong> — vira um "modelo virtual" com estratégia
               <em>round-robin</em> (distribui) ou <em>fallback</em> (usa a próxima quando a anterior quebra)</li>
           </ol>
+        </div>
+      </div>
+
+      <div class="astral-card">
+        <div class="astral-card-head">
+          <h3>Endpoints locais</h3>
+          <span class="astral-tag astral-tag-ghost">127.0.0.1:4319</span>
+        </div>
+        <p class="astral-sub">
+          O plugin já conecta o OpenCode na URL global. Se outro agente for usar o AstralHub, estas são as três formas de apontar:
+        </p>
+        <div class="astral-guide-row"><span class="astral-guide-row-label">Global</span><span><code>${ASTRAL_BASE}/v1</code> — todos os providers, modelos listados uma vez</span></div>
+        <div class="astral-guide-row"><span class="astral-guide-row-label">Provider</span><span><code>${ASTRAL_BASE}/&lt;provider&gt;/v1</code> — <code>opencode</code>, <code>tokenharbor</code>, <code>nvidia</code>, <code>sandbase</code>, <code>tokenrouter</code>, <code>numes</code>, <code>ccode</code></span></div>
+        <div class="astral-guide-row"><span class="astral-guide-row-label">Combos</span><span><code>${ASTRAL_BASE}/combos/v1</code> — só nomes de combo</span></div>
+        <div class="astral-row" style="margin-top:8px">
+          <button class="astral-btn" data-action="open-signup" data-url="https://github.com/saimuelbr/astralhub/blob/main/docs/FULL-GUIDELINE.md">Ver guia oficial completo ${ICONS.external}</button>
         </div>
       </div>
 
@@ -523,6 +618,8 @@
           <li><strong>Rota direta</strong>: use pra <strong>1 conta por provider</strong>, a principal. Zero latência extra.</li>
           <li><strong>WARP 1 a 5</strong>: contas adicionais do mesmo provider — cada uma em um WARP diferente.
             Nunca ponha 2 contas do mesmo provider no mesmo WARP.</li>
+          <li><strong>Máximo de 5 conexões WARP simultâneas</strong> — cada uma é um sandbox isolado com IP próprio e não afeta o seu sistema.</li>
+          <li><strong>Sem app da Cloudflare</strong>: o WARP é nativo do AstralHub. Não deixe o Cloudflare One Client aberto — ele ocupa a porta que o WARP do AstralHub usa e impede a conexão.</li>
           <li><strong>Rotacionar WARP</strong>: no AstralHub, botão "Rotate WARP" troca o IP das sandboxes.
             Vale rodar 1x por dia ou quando sentir que bateu rate-limit cedo.</li>
         </ul>
@@ -530,13 +627,14 @@
 
       <div class="astral-card">
         <div class="astral-card-title">Providers suportados</div>
-        <div class="astral-hint" style="margin-bottom: 10px">Clique em cada um pra expandir os detalhes de cadastro.</div>
+        <div class="astral-hint" style="margin-bottom: 10px">Clique em cada um pra expandir cadastro, estratégia, rotas, limite de contas e quota.</div>
         ${providerCards}
       </div>
 
       <div class="astral-card">
         <div class="astral-card-head">
           <h3>Combos — round-robin vs fallback</h3>
+          <span class="astral-tag">recomendado: round-robin</span>
         </div>
         <p class="astral-sub">
           Um <strong>combo</strong> é um modelo virtual que o AstralHub expõe no <code>/v1/models</code>
@@ -571,18 +669,33 @@
           juntando TokenHarbor + NVIDIA + TokenRouter (os 3 generosos). Pra pico, 1 combo "burst"
           em fallback com OpenCode + SandBase. CCode e Numes só se precisar.
         </p>
+        <p class="astral-sub" style="margin-top:8px">
+          Configurando <strong>todos os provedores</strong> como no guia e usando Combos, a média de uso fica em <strong>8–12 horas</strong> — não existe uso infinito.
+        </p>
       </div>
 
       <div class="astral-card">
         <div class="astral-card-title">Passo-a-passo recomendado</div>
         <ol class="astral-guide-ol">
-          <li>Instale e abra o AstralHub (<code>127.0.0.1:4319</code>) — o botão flutuante vira amarelo</li>
-          <li>Crie <strong>1 conta de cada</strong> provider pra começar; não precisa das 7 de uma vez</li>
-          <li>No AstralHub, atribua cada conta a uma rota: a primeira em "direto", as próximas em WARP 1, 2…</li>
-          <li>Teste cada conta pelo botão "Test" do AstralHub — se der verde, tá ativa</li>
+          <li>Instale e abra o AstralHub (<code>127.0.0.1:4319</code>) — o ponto do botão flutuante fica verde. Ele precisa ficar aberto junto com o Kore</li>
+          <li>Crie <strong>1 conta de cada</strong> provider pra começar; não precisa das 7 de uma vez (método de cadastro em cada cartão acima)</li>
+          <li>Adicione as contas no AstralHub e atribua a rota de cada uma: a primeira em "direto", as próximas em WARP 1, 2…</li>
+          <li>Clique em "Test" em cada conta — se der verde, tá ativa</li>
           <li>Crie 1 combo em round-robin pros providers generosos (TokenHarbor + NVIDIA + TokenRouter)</li>
-          <li>Volte na aba <strong>Instalar</strong> do plugin → clique em <strong>Baixar auto-sync</strong> e rode o <code>install-watcher.bat</code></li>
+          <li>Volte na aba <strong>Instalar</strong> do plugin → baixe e rode o <strong>auto-sync</strong> (ou o <code>install.bat</code>) pra atualizar o <code>opencode.json</code></li>
           <li>Abra conversa nova no OpenCode → selecione um modelo do grupo <strong>AstralHub (Kore)</strong></li>
+        </ol>
+      </div>
+
+      <div class="astral-card">
+        <div class="astral-card-title">Regras de ouro (guia oficial)</div>
+        <ol class="astral-guide-ol">
+          <li><strong>Respeite o máximo de contas de cada provider</strong> — passar do limite é a causa número 1 de flag, restrição e ban.</li>
+          <li><strong>Espalhe as contas em rotas diferentes</strong> como o mapa de cada provider manda. Não rode todas pelo mesmo IP.</li>
+          <li><strong>Quando todas as contas de um provider baterem o limite, pare</strong> — não adicione mais contas pra caçar cota.</li>
+          <li><strong>No máximo 5 conexões WARP simultâneas.</strong></li>
+          <li><strong>Crie as contas no site do provider primeiro</strong>, depois adicione no AstralHub com a estratégia e a rota recomendadas.</li>
+          <li><strong>Prefira Combos</strong> a adicionar mais contas a um único provider.</li>
         </ol>
       </div>
 
@@ -590,6 +703,7 @@
         <div class="astral-card-title">Problemas comuns</div>
         <ul class="astral-guide-ul">
           <li><strong>"AstralHub não detectado"</strong>: confira se o executável tá rodando e que a porta 4319 tá livre (não tem outro app usando).</li>
+          <li><strong>WARP não conecta</strong>: feche o aplicativo da Cloudflare (One Client) — ele ocupa a porta que o WARP nativo do AstralHub usa.</li>
           <li><strong>Modelos no OpenCode somem</strong>: você reinstalou o plugin ou o <code>opencode.json</code> foi sobrescrito. Clique em Instalar de novo — é idempotente.</li>
           <li><strong>Erro 429 (rate limit)</strong>: a conta ativa queimou. Se for combo round-robin, o AstralHub pula sozinho pra próxima. Em fallback, idem. Se for conta única, rotacione o WARP ou troque de conta.</li>
           <li><strong>Erro 401 (unauthorized)</strong>: a API key da conta é inválida ou expirou. Recrie no painel do provider e atualize no AstralHub.</li>
@@ -629,6 +743,25 @@
   function renderInstall() {
     if (!state.online) return renderOffline();
     return `
+      <div class="astral-card">
+        <div class="astral-card-head">
+          <h3>Antes de instalar</h3>
+          <span class="astral-tag astral-tag-ghost">leia primeiro</span>
+        </div>
+        <p class="astral-sub">
+          O plugin só conecta o AstralHub ao OpenCode — <strong>ele não traz cota pronta</strong>.
+          Para os modelos aparecerem no seletor do Kore/OpenCode, você precisa:
+        </p>
+        <ol class="astral-guide-ol">
+          <li><strong>Criar as contas nos provedores</strong> (OpenCode, TokenHarbor, NVIDIA, SandBase, TokenRouter, Numes, CCode) — o método de cadastro de cada um está na aba <strong>Guia</strong>.</li>
+          <li><strong>Adicionar cada conta no AstralHub</strong> e atribuir a estratégia (round-robin/fallback) e a rota de requisição (Direta ou WARP 1–5).</li>
+          <li><strong>Manter o AstralHub aberto</strong> em <code>127.0.0.1:4319</code> sempre que for usar — sem ele o plugin fica offline e as requisições falham.</li>
+        </ol>
+        <div class="astral-row">
+          <button class="astral-btn" data-action="go-guide">Abrir o Guia de contas e rotas</button>
+        </div>
+      </div>
+
       <div class="astral-card">
         <div class="astral-card-head">
           <h3>Auto-sync</h3>
@@ -680,6 +813,9 @@
 
   function bindInstallActions() {
     const fb = bodyEl.querySelector("#astral-install-feedback");
+
+    const goGuide = bodyEl.querySelector('[data-action="go-guide"]');
+    if (goGuide) goGuide.onclick = () => { activeTab = "guide"; render(); };
 
     // Pra o watcher precisa baixar 2 arquivos (install-watcher.bat + astral-watcher.ps1 ficam na mesma pasta).
     // O install-watcher.bat procura astral-watcher.ps1 do lado dele (%~dp0), então a ordem importa.
