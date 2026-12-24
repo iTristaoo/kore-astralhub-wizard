@@ -15,6 +15,7 @@ if (-not $mutex.WaitOne(0)) {
 
 # ---- config ----
 $astral       = 'http://127.0.0.1:4319'
+if ($env:ASTRAL_HUB_URL) { $astral = $env:ASTRAL_HUB_URL.TrimEnd('/') }
 $cfgPath      = Join-Path $HOME '.config\opencode\opencode.json'
 $logPath      = Join-Path $HOME '.config\opencode\astral-watcher.log'
 $pollSeconds  = 20

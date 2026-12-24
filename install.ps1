@@ -6,6 +6,7 @@
 $ErrorActionPreference = 'Stop'
 
 $astral  = 'http://127.0.0.1:4319'
+if ($env:ASTRAL_HUB_URL) { $astral = $env:ASTRAL_HUB_URL.TrimEnd('/') }
 $cfgPath = Join-Path $HOME '.config\opencode\opencode.json'
 
 Write-Host ''
@@ -15,7 +16,7 @@ Write-Host '===============================================' -ForegroundColor Cy
 Write-Host ''
 
 # ---- 1. Confirma que o AstralHub esta rodando ----
-Write-Host '[1/4] Verificando AstralHub em 127.0.0.1:4319...'
+Write-Host "[1/4] Verificando AstralHub em $astral..."
 try {
     $live = Invoke-WebRequest -Uri ("$astral/live") -TimeoutSec 3 -UseBasicParsing
     if ($live.StatusCode -ne 200) { throw 'HTTP ' + $live.StatusCode }
