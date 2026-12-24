@@ -25,12 +25,12 @@ Motivo técnico: a API admin do AstralHub (`/api/*`) rejeita request cross-origi
 
 Um processo em background verifica o AstralHub a cada 20 segundos e regrava o `opencode.json` quando os modelos ou combos mudam, preservando o resto do arquivo e a `apiKey` customizada. Conectou conta nova ou criou um combo? Em até 20 segundos está lá.
 
-- `install-watcher.bat` copia o watcher para `%LOCALAPPDATA%\AstralHubWatcher`, cria atalho no Startup e inicia escondido
+- `install-watcher.bat` é autocontido: extrai o `astral-watcher.ps1` embutido em base64, grava em `%LOCALAPPDATA%\AstralHubWatcher`, cria atalho no Startup e inicia escondido
 - `astral-watcher.ps1` é o loop (mutex de instância única, hash de `/v1/models` + `/combos/v1`, escrita atômica, log em `~/.config/opencode/astral-watcher.log`); grava também o provider **AstralHub Combos** em `astralhub-combos`
 - `uninstall-watcher.bat` para o processo, remove o atalho e apaga a pasta (o `opencode.json` fica como está)
-- Os botões **Baixar auto-sync** e **Baixar install.bat** baixam os arquivos prontos via Blob/`<a download>` no próprio Electron (não abrem mais o código do GitHub no Chrome). O modo auto precisa de `astral-watcher.ps1` e `install-watcher.bat` na mesma pasta; o manual precisa de `install.ps1` e `install.bat` juntos.
+- Os botões **Baixar auto-sync** e **Baixar install.bat** baixam os arquivos prontos via Blob/`<a download>` no próprio Electron (não abrem mais o código do GitHub no Chrome). `install-watcher.bat` e `install.bat` são autocontidos: extraem o `.ps1` embutido em base64 e rodam sozinhos, sem precisar manter os dois na mesma pasta (o botão baixa `.ps1` + `.bat` juntos para consulta).
 
-Alternativa manual: `install.bat` roda `install.ps1` uma vez e faz o mesmo merge (modelos + combos).
+Alternativa manual: `install.bat` (autocontido) extrai e roda `install.ps1` uma vez e faz o mesmo merge (modelos + combos).
 
 ## Contas (aba do plugin)
 
