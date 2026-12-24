@@ -1,6 +1,6 @@
-# astral-watcher.ps1
+# astral-watcher.ps1 (modelos individuais + combos)
 # Fica em loop em background e atualiza o opencode.json automaticamente
-# quando o AstralHub ganha/perde modelos.
+# quando o AstralHub ganha/perde modelos ou combos.
 #
 # Instala com install-watcher.bat; roda escondido via Startup do Windows.
 
@@ -66,7 +66,18 @@ function Get-RawModels {
     }
 }
 
-function Update-OpencodeConfig($modelsRaw) {
+function Get-RawCombos {
+    # O AstralHub responde os dois caminhos; /combos/v1/models segue o padrao OpenAI.
+    foreach ($ep in @("$astral/combos/v1/models", "$astral/combos/v1")) {
+        try {
+            $r = Invoke-WebRequest -Uri $ep -TimeoutSec 5 -UseBasicParsing
+            if ($r.Content) { return $r.Content }
+        } catch {}
+    }
+    return $null
+}
+
+function Update-OpencodeConfig($modelsRaw, $combosRaw) {
     $labels = @{
         'nvidia'      = 'NVIDIA NIM'
         'opencode'    = 'OpenCode'
@@ -108,6 +119,30 @@ function Update-OpencodeConfig($modelsRaw) {
             $modelsHash[$m.id] = @{ name = $displayName }
         }
 
+        # Combos: GET /combos/v1/models -> { data: [{ id: "<nome do combo>", ... }] }
+        $combosHash = [ordered]@{}
+        if ($null -ne $combosRaw -and $combosRaw.Trim()) {
+            try {
+                $cData = $combosRaw | ConvertFrom-Json
+                $cList = @()
+                if ($null -ne $cData.data) { $cList = @($cData.data) }
+                elseif ($null -ne $cData.combos) { $cList = @($cData.combos) }
+                elseif ($cData -is [System.Array]) { $cList = @($cData) }
+
+                foreach ($c in $cList) {
+                    $cid = $null
+                    if ($c -is [string]) { $cid = $c }
+                    elseif ($c.id) { $cid = [string]$c.id }
+                    elseif ($c.name) { $cid = [string]$c.name }
+                    if (-not $cid) { continue }
+                    $cname = if (($c -isnot [string]) -and $c.name) { [string]$c.name } else { $cid }
+                    $combosHash[$cid] = @{ name = $cname }
+                }
+            } catch {
+                Write-Log "warn: falha ao ler combos: $_"
+            }
+        }
+
         $cfg = [ordered]@{}
         if (Test-Path $cfgPath) {
             try {
@@ -132,6 +167,7 @@ function Update-OpencodeConfig($modelsRaw) {
                 if ($k.Trim()) { $existingKey = $k }
             }
         }
+
         $cfg['providers']['astralhub'] = [ordered]@{
             name     = 'AstralHub (Kore)'
             package  = '@ai-sdk/openai-compatible'
@@ -142,6 +178,23 @@ function Update-OpencodeConfig($modelsRaw) {
             models   = $modelsHash
         }
 
+        if ($null -eq $combosRaw) {
+            # Nao conseguiu ler /combos/v1 neste ciclo (timeout/erro): preserva o bloco atual.
+        } elseif ($combosHash.Count -gt 0) {
+            $cfg['providers']['astralhub-combos'] = [ordered]@{
+                name     = 'AstralHub Combos'
+                package  = '@ai-sdk/openai-compatible'
+                settings = [ordered]@{
+                    baseURL = "$astral/combos/v1"
+                    apiKey  = $existingKey
+                }
+                models   = $combosHash
+            }
+        } elseif ($cfg['providers'].Contains('astralhub-combos')) {
+            # O AstralHub respondeu e a lista de combos esta vazia: remove o bloco antigo.
+            $cfg['providers'].Remove('astralhub-combos')
+        }
+
         $cfgDir = Split-Path $cfgPath -Parent
         if (-not (Test-Path $cfgDir)) { New-Item -ItemType Directory -Path $cfgDir -Force | Out-Null }
         $jsonOut = $cfg | ConvertTo-Json -Depth 20
@@ -149,7 +202,7 @@ function Update-OpencodeConfig($modelsRaw) {
         $utf8NoBom = New-Object System.Text.UTF8Encoding $false
         [System.IO.File]::WriteAllText($tmp, $jsonOut, $utf8NoBom)
         Move-Item -Path $tmp -Destination $cfgPath -Force
-        Write-Log ("sync: {0} modelos gravados ({1} raw, {2} apos dedup)" -f $modelsHash.Count, $models.Count, $deduped.Count)
+        Write-Log ("sync: {0} modelos e {1} combos gravados" -f $modelsHash.Count, $combosHash.Count)
         return $true
     } catch {
         Write-Log "erro no sync: $_"
@@ -157,26 +210,28 @@ function Update-OpencodeConfig($modelsRaw) {
     }
 }
 
-Write-Log 'watcher started'
+Write-Log 'watcher started (modelos + combos)'
 $lastHash = ''
 
 try {
     while ($true) {
         $raw = Get-RawModels
+        $combosRaw = Get-RawCombos
         if ($null -ne $raw) {
-            # Hash do conteudo pra detectar mudancas (MD5 e suficiente aqui)
+            # Hash do conteudo junto (modelos + combos) pra detectar qualquer mudanca
+            $combined = $raw + "`n---COMBOS---`n" + ($combosRaw -as [string])
             $md5 = [System.Security.Cryptography.MD5]::Create()
-            $hash = [System.BitConverter]::ToString($md5.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($raw))).Replace('-', '')
+            $hash = [System.BitConverter]::ToString($md5.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($combined))).Replace('-', '')
             $md5.Dispose()
 
             if ($hash -ne $lastHash) {
                 $old = $lastHash
-                if (Update-OpencodeConfig $raw) {
+                if (Update-OpencodeConfig $raw $combosRaw) {
                     $lastHash = $hash
                     if ($old -eq '') {
                         Write-Log 'primeiro sync apos boot'
                     } else {
-                        Write-Log ("modelos mudaram: hash {0} -> {1}" -f $old.Substring(0,8), $hash.Substring(0,8))
+                        Write-Log ("modelos/combos mudaram: hash {0} -> {1}" -f $old.Substring(0,8), $hash.Substring(0,8))
                     }
                 }
             }

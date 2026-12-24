@@ -16,20 +16,21 @@ Motivo técnico: a API admin do AstralHub (`/api/*`) rejeita request cross-origi
 ## O que acontece no clique
 
 1. O plugin lê seu `opencode.json` via `opencode:///api/config` (protocolo interno do Kore, já autenticado)
-2. Puxa todos os modelos do AstralHub via `GET http://127.0.0.1:4319/v1/models`
-3. Monta o bloco `astralhub` com `baseURL` apontando pro gateway OpenAI-compatible e todos os modelos agrupados
+2. Puxa todos os modelos do AstralHub via `GET http://127.0.0.1:4319/v1/models` e os combos via `GET http://127.0.0.1:4319/combos/v1/models`
+3. Monta os blocos `astralhub` (modelos individuais, `baseURL` `/v1`) e `astralhub-combos` (combos, `baseURL` `/combos/v1`) com todos os modelos agrupados
 4. Escreve o `opencode.json` modificado via `POST opencode:///api/experimental/fs/write`
 5. Se o canal interno não estiver disponível no release (caso comum), cai no **auto-sync** ou no `install.bat`
 
 ## Auto-sync (recomendado)
 
-Um processo em background verifica o AstralHub a cada 20 segundos e regrava o `opencode.json` quando os modelos mudam, preservando o resto do arquivo e a `apiKey` customizada. Conectou conta nova? Em até 20 segundos está lá.
+Um processo em background verifica o AstralHub a cada 20 segundos e regrava o `opencode.json` quando os modelos ou combos mudam, preservando o resto do arquivo e a `apiKey` customizada. Conectou conta nova ou criou um combo? Em até 20 segundos está lá.
 
 - `install-watcher.bat` copia o watcher para `%LOCALAPPDATA%\AstralHubWatcher`, cria atalho no Startup e inicia escondido
-- `astral-watcher.ps1` é o loop (mutex de instância única, hash do `/v1/models`, escrita atômica, log em `~/.config/opencode/astral-watcher.log`)
+- `astral-watcher.ps1` é o loop (mutex de instância única, hash de `/v1/models` + `/combos/v1`, escrita atômica, log em `~/.config/opencode/astral-watcher.log`); grava também o provider **AstralHub Combos** em `astralhub-combos`
 - `uninstall-watcher.bat` para o processo, remove o atalho e apaga a pasta (o `opencode.json` fica como está)
+- Os botões **Baixar auto-sync** e **Baixar install.bat** baixam os arquivos prontos via Blob/`<a download>` no próprio Electron (não abrem mais o código do GitHub no Chrome). O modo auto precisa de `astral-watcher.ps1` e `install-watcher.bat` na mesma pasta; o manual precisa de `install.ps1` e `install.bat` juntos.
 
-Alternativa manual: `install.bat` roda `install.ps1` uma vez e faz o mesmo merge.
+Alternativa manual: `install.bat` roda `install.ps1` uma vez e faz o mesmo merge (modelos + combos).
 
 ## Contas (aba do plugin)
 

@@ -1,5 +1,6 @@
-# AstralHub Bridge - instalador 1-clique
-# Le /v1/models do AstralHub e mescla como provider "astralhub" no opencode.json.
+# AstralHub Bridge - instalador 1-clique (modelos individuais + combos)
+# Le /v1/models e /combos/v1/models do AstralHub e mescla os providers
+# "astralhub" e "astralhub-combos" no opencode.json.
 # Companion do plugin https://github.com/iTristaoo/kore-astralhub-wizard
 
 $ErrorActionPreference = 'Stop'
@@ -26,9 +27,9 @@ catch {
     exit 1
 }
 
-# ---- 2. Baixa lista de modelos ----
+# ---- 2. Baixa lista de modelos e combos ----
 Write-Host ''
-Write-Host '[2/4] Baixando lista de modelos do AstralHub...'
+Write-Host '[2/4] Baixando modelos e combos do AstralHub...'
 try {
     $r = Invoke-WebRequest -Uri ("$astral/v1/models") -TimeoutSec 10 -UseBasicParsing
     $modelsData = $r.Content | ConvertFrom-Json
@@ -40,6 +41,34 @@ catch {
     Write-Host '      ERRO - sem modelos no AstralHub.' -ForegroundColor Red
     Write-Host '      Crie pelo menos 1 conta em algum provider no AstralHub.' -ForegroundColor Yellow
     exit 1
+}
+
+$combos = @()
+$combosFetched = $false
+try {
+    $combosRes = $null
+    foreach ($ep in @("$astral/combos/v1/models", "$astral/combos/v1")) {
+        try {
+            $combosRes = Invoke-WebRequest -Uri $ep -TimeoutSec 10 -UseBasicParsing
+            if ($combosRes) { break }
+        } catch {}
+    }
+    if ($combosRes) {
+        $combosFetched = $true
+        if ($combosRes.Content) {
+            $combosData = $combosRes.Content | ConvertFrom-Json
+            if ($null -ne $combosData.data) { $combos = @($combosData.data) }
+            elseif ($null -ne $combosData.combos) { $combos = @($combosData.combos) }
+            elseif ($combosData -is [System.Array]) { $combos = @($combosData) }
+        }
+        Write-Host ("      OK - {0} combos disponiveis." -f $combos.Count) -ForegroundColor Green
+    }
+    else {
+        Write-Host '      AVISO - nao consegui ler os combos; bloco atual (se houver) sera preservado.' -ForegroundColor Yellow
+    }
+}
+catch {
+    Write-Host '      AVISO - nao consegui ler os combos; bloco atual (se houver) sera preservado.' -ForegroundColor Yellow
 }
 
 # Rotulos amigaveis dos providers upstream
@@ -77,6 +106,17 @@ foreach ($m in $deduped) {
     if ($owner -and $labels.ContainsKey($owner)) { $label = $labels[$owner] }
     $displayName = if ($label) { "$baseName ($label)" } else { "$baseName" }
     $modelsHash[$m.id] = @{ name = $displayName }
+}
+
+$combosHash = [ordered]@{}
+foreach ($c in $combos) {
+    $cid = $null
+    if ($c -is [string]) { $cid = $c }
+    elseif ($c.id) { $cid = [string]$c.id }
+    elseif ($c.name) { $cid = [string]$c.name }
+    if (-not $cid) { continue }
+    $cname = if (($c -isnot [string]) -and $c.name) { [string]$c.name } else { $cid }
+    $combosHash[$cid] = @{ name = $cname }
 }
 
 # Converte PSCustomObject recursivamente em ordered hashtable (pra preservar ordem no ConvertTo-Json de volta)
@@ -137,7 +177,7 @@ if ($cfg['providers'].Contains('astralhub')) {
     }
 }
 
-# Monta o bloco astralhub completo
+# Monta o bloco astralhub completo (modelos individuais)
 $cfg['providers']['astralhub'] = [ordered]@{
     name     = 'AstralHub (Kore)'
     package  = '@ai-sdk/openai-compatible'
@@ -146,6 +186,25 @@ $cfg['providers']['astralhub'] = [ordered]@{
         apiKey  = $existingKey
     }
     models   = $modelsHash
+}
+
+# Combos (modelo virtual roteado pelo AstralHub em /combos/v1)
+if (-not $combosFetched) {
+    # Leitura falhou: nao apaga um bloco astralhub-combos que ja estivesse configurado.
+}
+elseif ($combosHash.Count -gt 0) {
+    $cfg['providers']['astralhub-combos'] = [ordered]@{
+        name     = 'AstralHub Combos'
+        package  = '@ai-sdk/openai-compatible'
+        settings = [ordered]@{
+            baseURL = "$astral/combos/v1"
+            apiKey  = $existingKey
+        }
+        models   = $combosHash
+    }
+}
+elseif ($cfg['providers'].Contains('astralhub-combos')) {
+    $cfg['providers'].Remove('astralhub-combos')
 }
 
 # ---- 4. Grava atomico ----
@@ -163,11 +222,11 @@ Write-Host '      OK - gravado (atomic rename, UTF-8 sem BOM).' -ForegroundColor
 
 Write-Host ''
 Write-Host '===============================================' -ForegroundColor Cyan
-Write-Host ("  Instalado! {0} modelos unicos ativos." -f $modelsHash.Count) -ForegroundColor Green
+Write-Host ("  Instalado! {0} modelos e {1} combos ativos." -f $modelsHash.Count, $combosHash.Count) -ForegroundColor Green
 Write-Host '===============================================' -ForegroundColor Cyan
 Write-Host ''
 Write-Host 'Proximo passo:' -ForegroundColor Yellow
 Write-Host '  1. Abra uma CONVERSA NOVA no OpenCode (ou feche e abra de novo)'
 Write-Host '  2. Clique no seletor de modelo (Build > ...)'
-Write-Host '  3. Procure o grupo "AstralHub (Kore)"'
+Write-Host '  3. Procure os grupos "AstralHub (Kore)" e "AstralHub Combos"'
 Write-Host ''

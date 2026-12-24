@@ -1,8 +1,9 @@
 @echo off
 REM ============================================================
 REM AstralHub Bridge - instalador 1-clique
-REM Mescla "astralhub" como provider no opencode.json com todos
-REM os modelos que o AstralHub (http://127.0.0.1:4319) expõe.
+REM Mescla os providers "astralhub" (modelos individuais) e
+REM "astralhub-combos" (combos em /combos/v1) no opencode.json com
+REM tudo o que o AstralHub (http://127.0.0.1:4319) expoe.
 REM
 REM Companion do plugin https://github.com/iTristaoo/kore-astralhub-wizard
 REM ============================================================

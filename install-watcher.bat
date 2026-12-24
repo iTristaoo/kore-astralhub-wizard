@@ -5,7 +5,7 @@ REM  Copia o watcher pra AppData, cria atalho no Startup do Windows,
 REM  e inicia agora mesmo em background (janela invisivel).
 REM
 REM  A partir desse momento, qualquer mudanca no AstralHub
-REM  (nova conta, novos modelos) atualiza o opencode.json
+REM  (nova conta, novos modelos ou combos) atualiza o opencode.json
 REM  automaticamente a cada 20 segundos, sem voce fazer nada.
 REM ============================================================
 
